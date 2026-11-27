@@ -1,27 +1,18 @@
 /*
- * Ami pixel icons (src/brand/icons.ts, docs/brand/icons.md).
- * Icons are crisp SVG units in currentColor. Nothing here smooths them.
+ * Ami icons v1 (src/brand/icons.ts): line icons in currentColor.
  */
 .ami-icon {
   display: inline-block;
   flex-shrink: 0;
-  shape-rendering: crispEdges;
   vertical-align: middle;
 }
 
-/* Processing: one square lights up at a time and walks clockwise in 8 hard steps (no rotation,
-   so the squares never leave the grid). 100ms a step, 800ms a lap. */
-@keyframes ami-icon-chase {
-  0% { opacity: 1; }
-  12.5% { opacity: 0.75; }
-  25% { opacity: 0.55; }
-  37.5% { opacity: 0.4; }
-  50%, 100% { opacity: 0.25; }
-}
-.ami-icon-spin [data-step] {
-  animation: ami-icon-chase 800ms steps(1, end) infinite;
-  animation-delay: calc(var(--ami-i) * 100ms - 800ms);
+/* Processing: a smooth quarter-arc spin. */
+.ami-icon-spin {
+  animation: ami-spin 800ms linear infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .ami-icon-spin [data-step] { animation: none; }
+  .ami-icon-spin {
+    animation: none;
+  }
 }

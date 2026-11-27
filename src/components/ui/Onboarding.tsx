@@ -26,13 +26,16 @@ export function StepSquares({ step, total, className, ...rest }: StepSquaresProp
       role="img"
       aria-label={T.onboarding.progress(step, total)}
       {...rest}
-      className={cn("flex items-center gap-1", className)}
+      className={cn("flex items-center gap-1.5", className)}
     >
       {Array.from({ length: total }, (_, i) => (
         <span
           key={i}
           aria-hidden="true"
-          className={cn("size-2 shrink-0", i < step ? "bg-accent" : "bg-border-strong", i === step - 1 && "ami-cell-blink")}
+          className={cn(
+            "h-1.5 shrink-0 rounded-full transition-[width,background-color] duration-300 ease-gc-out",
+            i === step - 1 ? "w-6 bg-accent" : i < step ? "w-1.5 bg-accent/60" : "w-1.5 bg-border-strong",
+          )}
         />
       ))}
     </div>

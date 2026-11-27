@@ -71,7 +71,7 @@ export function Steps({ items, className, ...rest }: StepsProps) {
                 ) : null}
               </span>
               <span className="flex items-baseline gap-1.5">
-                <span className="font-mono text-keys nums text-text-3">{i + 1}</span>
+                <span className="text-keys nums text-text-3">{i + 1}</span>
                 <span className="text-label font-semibold text-text">{it.label}</span>
               </span>
             </li>

@@ -56,7 +56,7 @@ export function SegmentedControl<V extends string>({
       aria-disabled={disabled || undefined}
       onKeyDown={onKeyDown}
       className={cn(
-        "gap-1 rounded-button border border-border bg-surface p-1",
+        "gap-0.5 rounded-button border border-border bg-surface-2 p-0.5",
         block ? "flex w-full" : "inline-flex self-start",
         className,
       )}
@@ -76,9 +76,9 @@ export function SegmentedControl<V extends string>({
             disabled={disabled}
             onClick={() => onChange(o.value)}
             className={cn(
-              "inline-flex h-11 items-center justify-center whitespace-nowrap rounded-window px-3 text-label transition-colors",
+              "inline-flex h-7.5 items-center justify-center whitespace-nowrap rounded-md px-3 text-label transition-[background-color,color,box-shadow] duration-150",
               block && "flex-1",
-              on ? "bg-inverse font-semibold text-inverse-text" : "text-text-2 hover:bg-surface-2 hover:text-text",
+              on ? "bg-surface font-medium text-text shadow-card ring-1 ring-border" : "text-text-2 hover:text-text",
               "disabled:cursor-not-allowed disabled:text-disabled-text",
             )}
           >

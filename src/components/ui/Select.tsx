@@ -31,7 +31,7 @@ export function Select({ label, options, helper, className, hideLabel, id: idPro
   const noteId = `${id}-note`;
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
-      <label htmlFor={id} className={cn("text-label text-text", hideLabel && "sr-only")}>
+      <label htmlFor={id} className={cn("text-label font-medium text-text", hideLabel && "sr-only")}>
         {label}
       </label>
       <div className="relative">
@@ -41,8 +41,8 @@ export function Select({ label, options, helper, className, hideLabel, id: idPro
           aria-describedby={helper ? noteId : undefined}
           {...rest}
           className={cn(
-            "h-11 w-full cursor-pointer appearance-none truncate rounded-input border-[1.5px] border-border-strong bg-surface pr-10 pl-3 text-body text-text",
-            "transition-[border-color] hover:border-text-3",
+            "h-9 w-full cursor-pointer appearance-none truncate rounded-input border border-border-strong bg-surface pr-9 pl-3 text-body text-text shadow-card",
+            "transition-[border-color] duration-150 hover:border-text-3",
             "focus-visible:border-focus focus-visible:outline-3 focus-visible:outline-offset-0 focus-visible:outline-solid focus-visible:outline-focus-wash",
             "disabled:cursor-not-allowed disabled:border-disabled-border disabled:bg-disabled disabled:text-disabled-text",
           )}
@@ -55,7 +55,8 @@ export function Select({ label, options, helper, className, hideLabel, id: idPro
         </select>
         <Icon.chevronDown
           {...ICON_PROPS}
-          className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-text-2"
+          size={16}
+          className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-text-3"
         />
       </div>
       {helper && (

@@ -23,13 +23,13 @@ export function Notice({ tone = "neutral", title, children, action, className, .
       role="note"
       {...rest}
       className={cn(
-        "flex items-start gap-3 rounded-button px-4 py-3",
-        tone === "info" ? "bg-accent-wash text-text" : "border border-border bg-surface-2 text-text",
+        "flex items-start gap-2.5 rounded-panel border px-3.5 py-2.5",
+        tone === "info" ? "border-accent-wash bg-accent-wash text-text" : "border-border bg-surface-2 text-text",
         className,
       )}
     >
-      {tone === "info" && <Icon.info {...ICON_PROPS} className="shrink-0 text-accent-text" />}
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5 py-0.5">
+      {tone === "info" && <Icon.info {...ICON_PROPS} size={16} className="mt-0.5 shrink-0 text-accent-text" />}
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         {title && <p className="text-label font-semibold text-text">{title}</p>}
         {children && <p className="text-label text-text-2">{children}</p>}
       </div>

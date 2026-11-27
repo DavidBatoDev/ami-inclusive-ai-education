@@ -16,9 +16,9 @@ export function ChatBubble({ from, tail, className, children, ...rest }: ChatBub
     <div
       {...rest}
       className={cn(
-        "w-fit max-w-[60ch] px-4 py-3 text-answer",
-        t === "left" ? "rounded-bubble rounded-bl-code" : "rounded-bubble rounded-br-code",
-        from === "ami" ? "bg-inverse text-inverse-text" : "self-end bg-surface-2 text-text",
+        "ami-page-in w-fit max-w-[60ch] px-3.5 py-2.5 text-answer",
+        t === "left" ? "rounded-bubble rounded-bl-md" : "rounded-bubble rounded-br-md",
+        from === "ami" ? "bg-accent-wash text-text" : "self-end bg-surface-2 text-text",
         className,
       )}
     >

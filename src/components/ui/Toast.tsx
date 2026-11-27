@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type HTMLAttributes } from "react";
-import { AmiDot } from "./Chips";
+import { ICON_PROPS, Icon } from "../../brand/icons";
 import { cn } from "./cn";
 
 /** How long a toast stays, ms. */
@@ -67,16 +67,18 @@ export function Toast({ toast, onPause, onResume, className, ...rest }: ToastPro
       role="status"
       aria-live="polite"
       {...rest}
-      className={cn("pointer-events-none fixed bottom-6 left-6 z-toast", className)}
+      className={cn("pointer-events-none fixed right-6 bottom-6 z-toast", className)}
     >
       {toast && (
         <div
           key={toast.id}
           onMouseEnter={onPause}
           onMouseLeave={onResume}
-          className="ami-rise-in pointer-events-auto inline-flex h-11 items-center gap-2.5 rounded-pill border border-chrome-border bg-chrome px-4 text-label text-chrome-text shadow-overlay"
+          className="ami-toast-in pointer-events-auto inline-flex h-10 items-center gap-2.5 rounded-panel border border-border bg-surface pr-4 pl-3 text-label font-medium text-text shadow-overlay"
         >
-          <AmiDot />
+          <span className="grid size-5 place-items-center rounded-full bg-accent-wash text-accent-text">
+            <Icon.check {...ICON_PROPS} size={12} strokeWidth={2.5} />
+          </span>
           {toast.message}
         </div>
       )}

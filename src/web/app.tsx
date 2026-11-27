@@ -1,12 +1,14 @@
 // Ami web app: routes, session, workspace context and the dashboard shell. Screens live in src/web/screens/*.
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { AppShell, ErrorNotice, type NavItem } from "../components/ui";
+import { useTheme } from "../brand";
+import { ICON_PROPS, Icon, type IconComponent } from "../brand/icons";
+import { AppShell, ErrorNotice, cn, type NavItem } from "../components/ui";
 import { supabase } from "../lib/supabase";
 import { listOrganizations, type Organization } from "./api";
 import { AuthScreen, type AuthMode } from "./screens/auth";
 import { WelcomeTour } from "./screens/welcome";
-import { WorkspaceSetup } from "./screens/workspace";
+import { NewWorkspaceDialog } from "./screens/workspace";
 import { OverviewScreen } from "./screens/overview";
 import { AgentsScreen } from "./screens/agents";
 import { ProvidersScreen } from "./screens/providers";
@@ -15,19 +17,19 @@ import { DeploymentsScreen } from "./screens/deployments";
 import { ExecutionsScreen } from "./screens/executions";
 import { UsageScreen } from "./screens/usage";
 import { SettingsScreen } from "./screens/settings";
-import { Loading } from "./ui";
+import { Splash } from "./ui";
 
 // ---- router: path-based, pushState ---------------------------------------------------------------
 export type Section = "overview" | "agents" | "providers" | "knowledge" | "deployments" | "executions" | "usage" | "settings";
-export const SECTIONS: { id: Section; label: string }[] = [
-  { id: "overview", label: "Overview" },
-  { id: "agents", label: "Agents" },
-  { id: "providers", label: "Model providers" },
-  { id: "knowledge", label: "Knowledge" },
-  { id: "deployments", label: "Website deployments" },
-  { id: "executions", label: "Executions" },
-  { id: "usage", label: "Usage" },
-  { id: "settings", label: "Workspace settings" },
+export const SECTIONS: { id: Section; label: string; icon: IconComponent; group?: string }[] = [
+  { id: "overview", label: "Overview", icon: Icon.overview },
+  { id: "agents", label: "Agents", icon: Icon.agent, group: "Build" },
+  { id: "knowledge", label: "Knowledge", icon: Icon.knowledgeBase, group: "Build" },
+  { id: "providers", label: "Model providers", icon: Icon.key, group: "Build" },
+  { id: "deployments", label: "Website deployments", icon: Icon.globe, group: "Launch" },
+  { id: "executions", label: "Executions", icon: Icon.activity, group: "Monitor" },
+  { id: "usage", label: "Usage", icon: Icon.chart, group: "Monitor" },
+  { id: "settings", label: "Workspace settings", icon: Icon.settings, group: "Workspace" },
 ];
 const SCREENS: Record<Section, ComponentType> = {
   overview: OverviewScreen, agents: AgentsScreen, providers: ProvidersScreen, knowledge: KnowledgeScreen,
@@ -73,6 +75,9 @@ const NavCtx = createContext<(to: string, replace?: boolean) => void>(() => {});
 /** Navigation that also works on auth and welcome screens (no workspace yet). */
 export const useGo = () => useContext(NavCtx);
 
+/** Dev only: open /welcome?preview to review the tour with existing workspaces. */
+const PREVIEW_TOUR = import.meta.env.DEV && new URLSearchParams(window.location.search).has("preview");
+
 const WORKSPACE_KEY = "ami.workspace";
 const readWorkspace = () => { try { return localStorage.getItem(WORKSPACE_KEY); } catch { return null; } };
 const writeWorkspace = (id: string) => { try { localStorage.setItem(WORKSPACE_KEY, id); } catch { /* private mode */ } };
@@ -98,7 +103,7 @@ export function WebApp() {
   };
 
   let content: ReactNode;
-  if (session === undefined) content = <Loading />;
+  if (session === undefined) content = <Splash />;
   else if (!supabase) content = <ErrorNotice title="Supabase isn't set up">Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to .env, then restart npm run dev.</ErrorNotice>;
   else if (authModes[route] && (route === "/reset-password" || !session)) content = <AuthScreen mode={authModes[route]} />;
   else if (!session) {
@@ -131,63 +136,211 @@ function SignedIn({ session, route, go }: { session: Session; route: string; go:
   const displayName = (session.user.user_metadata?.name as string | undefined) || session.user.email?.split("@")[0] || "there";
 
   if (error) return <div className="p-8"><ErrorNotice title="Workspaces could not be loaded." onRetry={() => void reloadOrgs()}>{error}</ErrorNotice></div>;
-  if (!orgs) return <Loading />;
+  if (!orgs) return <Splash label="Opening your workspace…" />;
 
   // First run: welcome tour → name the workspace.
   if (route === "/welcome" || (orgs.length === 0 && !route.startsWith("/dashboard/new"))) {
-    if (orgs.length && route === "/welcome") queueMicrotask(() => go("/dashboard", true));
+    if (orgs.length && route === "/welcome" && !PREVIEW_TOUR) queueMicrotask(() => go("/dashboard", true));
     return <WelcomeTour name={displayName} onCreated={async (org) => { await reloadOrgs(); setOrgId(org.id); go("/dashboard", true); }} />;
   }
   if (route === "/" || !route.startsWith("/dashboard")) queueMicrotask(() => go("/dashboard", true));
 
   const org = orgs.find((o) => o.id === orgId) ?? orgs[0];
-  if (route === "/dashboard/new") {
-    return (
-      <Dashboard ctx={{ go, session, displayName, orgs, org, setOrgId, reloadOrgs, canEdit: org.role !== "member", signOut: () => void supabase?.auth.signOut() }} section="overview">
-        <WorkspaceSetup onCreated={async (o) => { await reloadOrgs(); setOrgId(o.id); go("/dashboard"); }} onBack={() => go("/dashboard")} />
-      </Dashboard>
-    );
-  }
-  const section = (route.split("/")[2] ?? "overview") as Section;
+  const creating = route === "/dashboard/new";
+  const section = creating ? "overview" : ((route.split("/")[2] ?? "overview") as Section);
   const Screen = SCREENS[section] ?? OverviewScreen;
   return (
     <Dashboard ctx={{ go, session, displayName, orgs, org, setOrgId, reloadOrgs, canEdit: org.role !== "member", signOut: () => void supabase?.auth.signOut() }} section={SCREENS[section] ? section : "overview"}>
       <Screen key={`${org.id}:${section}`} />
+      <NewWorkspaceDialog
+        open={creating}
+        onClose={() => go("/dashboard")}
+        onCreated={async (o) => { await reloadOrgs(); setOrgId(o.id); go("/dashboard"); }}
+      />
     </Dashboard>
   );
 }
 
 function Dashboard({ ctx, section, children }: { ctx: AppCtx; section: Section; children: ReactNode }) {
-  const nav: NavItem[] = useMemo(() => SECTIONS.map((s) => ({ id: s.id, label: s.label })), []);
+  const nav: NavItem[] = useMemo(() => SECTIONS.map((s) => ({ id: s.id, label: s.label, icon: s.icon, group: s.group })), []);
   return (
     <Ctx.Provider value={ctx}>
-      <AppShell nav={nav} active={section} onNavigate={(id) => ctx.go(id === "overview" ? "/dashboard" : `/dashboard/${id}`)} footer={<SidebarFooter />}>
+      <AppShell
+        nav={nav}
+        active={section}
+        contentKey={`${ctx.org.id}:${section}`}
+        onNavigate={(id) => ctx.go(id === "overview" ? "/dashboard" : `/dashboard/${id}`)}
+        header={<WorkspaceSwitcher />}
+        footer={<UserMenu />}
+      >
         {children}
       </AppShell>
     </Ctx.Provider>
   );
 }
 
-function SidebarFooter() {
-  const { orgs, org, setOrgId, go, session, displayName, signOut } = useApp();
+/** Close a popover on outside click or Escape. */
+function usePopover() {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+  return { open, setOpen, ref };
+}
+
+const initials = (name: string) =>
+  name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase() ?? "")
+    .join("") || "A";
+const ROLE_LABEL: Record<string, string> = { owner: "Owner", admin: "Admin", member: "Member" };
+
+function WorkspaceSwitcher() {
+  const { orgs, org, setOrgId, go } = useApp();
+  const { open, setOpen, ref } = usePopover();
   return (
-    <div className="flex flex-col gap-3">
-      <label className="flex flex-col gap-1 text-label text-text-2">
-        Workspace
-        <select
-          className="h-11 rounded-input border-[1.5px] border-border-strong bg-surface px-2 text-body text-text"
-          value={org.id}
-          onChange={(e) => setOrgId(e.target.value)}
-        >
-          {orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-        </select>
-      </label>
-      <button type="button" className="self-start text-label underline underline-offset-4" onClick={() => go("/dashboard/new")}>New workspace</button>
-      <div className="flex flex-col gap-0.5 border-t border-border pt-3">
-        <span className="truncate text-label font-semibold" title={session.user.email}>{displayName}</span>
-        <span className="text-caption text-text-2">{org.role} access</span>
-        <button type="button" className="mt-1 self-start text-label underline underline-offset-4" onClick={signOut}>Sign out</button>
-      </div>
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className={cn(
+          "flex w-full items-center gap-2.5 rounded-tile border border-border bg-surface p-1.5 pr-2 text-left shadow-card transition-colors hover:border-border-strong",
+          open && "border-border-strong",
+        )}
+      >
+        <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-md bg-accent-wash text-caption font-semibold text-accent-text">
+          {initials(org.name)}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-label font-medium text-text">{org.name}</span>
+          <span className="truncate text-caption text-text-3">{ROLE_LABEL[org.role] ?? org.role}</span>
+        </span>
+        <Icon.switchAgent {...ICON_PROPS} size={15} className="text-text-3" />
+      </button>
+      {open && (
+        <div role="menu" className="ami-expand absolute top-full right-0 left-0 z-raised mt-1.5 overflow-hidden rounded-panel border border-border bg-surface p-1 shadow-overlay">
+          <p className="px-2 pt-1.5 pb-1 text-caption text-text-3">Workspaces</p>
+          {orgs.map((o) => (
+            <button
+              key={o.id}
+              role="menuitemradio"
+              aria-checked={o.id === org.id}
+              type="button"
+              onClick={() => {
+                setOrgId(o.id);
+                setOpen(false);
+              }}
+              className="flex w-full items-center gap-2.5 rounded-tile px-2 py-1.5 text-left text-label text-text hover:bg-surface-2"
+            >
+              <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-md bg-surface-2 text-caption font-semibold text-text-2">
+                {initials(o.name)}
+              </span>
+              <span className="min-w-0 flex-1 truncate">{o.name}</span>
+              {o.id === org.id && <Icon.check {...ICON_PROPS} size={15} className="text-accent-text" />}
+            </button>
+          ))}
+          <div className="my-1 border-t border-border" />
+          <button
+            role="menuitem"
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              go("/dashboard/new");
+            }}
+            className="flex w-full items-center gap-2.5 rounded-tile px-2 py-1.5 text-left text-label text-text-2 hover:bg-surface-2 hover:text-text"
+          >
+            <span aria-hidden="true" className="grid size-6 place-items-center rounded-md border border-dashed border-border-strong">
+              <Icon.add {...ICON_PROPS} size={13} />
+            </span>
+            New workspace
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function UserMenu() {
+  const { session, displayName, signOut } = useApp();
+  const { theme, setTheme } = useTheme();
+  const { open, setOpen, ref } = usePopover();
+  const themes = [
+    { id: "light" as const, label: "Light", icon: Icon.sun },
+    { id: "dark" as const, label: "Dark", icon: Icon.theme },
+    { id: "system" as const, label: "Auto", icon: Icon.permissionScreen },
+  ];
+  return (
+    <div ref={ref} className="relative">
+      {open && (
+        <div role="menu" className="ami-expand absolute right-0 bottom-full left-0 z-raised mb-1.5 overflow-hidden rounded-panel border border-border bg-surface p-1 shadow-overlay">
+          <div className="px-2 pt-1.5 pb-2">
+            <p className="truncate text-label font-medium text-text">{displayName}</p>
+            <p className="truncate text-caption text-text-3">{session.user.email}</p>
+          </div>
+          <p className="px-2 pt-1 pb-1.5 text-caption text-text-3">Theme</p>
+          <div className="mx-1 mb-1 grid grid-cols-3 gap-1 rounded-tile bg-surface-2 p-1">
+            {themes.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="menuitemradio"
+                aria-checked={theme === t.id}
+                onClick={() => setTheme(t.id)}
+                className={cn(
+                  "flex h-7 items-center justify-center gap-1 rounded-md text-caption transition-colors",
+                  theme === t.id ? "bg-surface font-medium text-text shadow-card" : "text-text-2 hover:text-text",
+                )}
+              >
+                <t.icon {...ICON_PROPS} size={13} />
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <div className="my-1 border-t border-border" />
+          <button
+            type="button"
+            role="menuitem"
+            onClick={signOut}
+            className="flex w-full items-center gap-2.5 rounded-tile px-2 py-1.5 text-left text-label text-text-2 hover:bg-surface-2 hover:text-text"
+          >
+            <Icon.logout {...ICON_PROPS} size={16} />
+            Sign out
+          </button>
+        </div>
+      )}
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="flex w-full items-center gap-2.5 rounded-tile p-1.5 text-left transition-colors hover:bg-surface"
+      >
+        <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-inverse text-caption font-semibold text-inverse-text">
+          {initials(displayName)}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-label font-medium text-text">{displayName}</span>
+          <span className="truncate text-caption text-text-3">{session.user.email}</span>
+        </span>
+        <Icon.dots {...ICON_PROPS} size={16} className="text-text-3" />
+      </button>
     </div>
   );
 }

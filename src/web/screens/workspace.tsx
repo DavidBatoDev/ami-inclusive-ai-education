@@ -1,13 +1,12 @@
-// Workspace creation: the form (used by the welcome tour's last slide and the dashboard's "New
-// workspace" screen) and the inline setup screen (
-// the dashboard's "First, a place to work" view).
+// Workspace creation: the form (used by the welcome tour's last slide) and the "New workspace"
+// dialog opened from the sidebar's workspace switcher.
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { prefersReducedMotion } from "../../brand";
 import { ICON_PROPS, Icon } from "../../brand/icons";
-import { Button, ErrorNotice, Panel, Surface, TextField } from "../../components/ui";
+import { Illustration } from "../../brand/illustrations";
+import { Button, Dialog, DialogFooter, ErrorNotice, TextField } from "../../components/ui";
 import { createOrganization, type Organization } from "../api";
 import { slugify } from "../ui";
-import { WelcomeMascot } from "./welcome/mascot";
 
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const SLUG_HELP = "Lowercase letters, numbers, and hyphens.";
@@ -19,12 +18,18 @@ export function OrganizationForm({
   onCreated,
   onReady,
   autoFocus,
+  onCancel,
+  onDraft,
 }: {
   /** Called after "Workspace ready" has shown for a moment (at once under reduced motion). */
   onCreated: (org: Organization) => void | Promise<void>;
   /** Called the moment the workspace exists, before the ready line's pause. */
   onReady?: (org: Organization) => void;
+  /** Live name + address while typing (previews). */
+  onDraft?: (draft: { name: string; slug: string }) => void;
   autoFocus?: boolean;
+  /** Inside a dialog: render Cancel + Create in the dialog footer. */
+  onCancel?: () => void;
 }) {
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
@@ -92,15 +97,19 @@ export function OrganizationForm({
 
   if (created) {
     return (
-      <p role="status" className="ami-rise-in flex items-center gap-2 text-row text-accent-text">
-        <Icon.ready {...ICON_PROPS} />
-        Workspace ready. Opening your dashboard…
-      </p>
+      <div role="status" className="ami-page-in flex flex-col items-center gap-2 py-6 text-center">
+        <Illustration name="success" size={120} />
+        <p className="text-row text-text">Workspace ready</p>
+        <p className="flex items-center gap-2 text-label text-text-2">
+          <Icon.processing {...ICON_PROPS} size={14} className="ami-icon-spin" />
+          Opening your dashboard…
+        </p>
+      </div>
     );
   }
 
   return (
-    <form className="flex flex-col gap-5" onSubmit={(event) => void submit(event)}>
+    <form className="flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
       <TextField
         label="Business name"
         name="organization"
@@ -112,7 +121,9 @@ export function OrganizationForm({
         value={name}
         onChange={(event) => {
           setName(event.target.value);
-          if (!slugEdited) setSlug(slugify(event.target.value));
+          const nextSlug = slugEdited ? slug : slugify(event.target.value);
+          if (!slugEdited) setSlug(nextSlug);
+          onDraft?.({ name: event.target.value, slug: nextSlug });
           setSlugError("");
         }}
       />
@@ -135,65 +146,51 @@ export function OrganizationForm({
         onChange={(event) => {
           const next = event.target.value.toLowerCase();
           setSlug(next);
+          onDraft?.({ name, slug: next });
           setSlugEdited(next !== "");
           setSlugError("");
         }}
       />
       {error ? <ErrorNotice title="The workspace could not be created.">{error}</ErrorNotice> : null}
-      <div>
-        <Button type="submit" disabled={busy}>
-          {busy ? "Creating…" : "Create workspace"}
-        </Button>
-      </div>
+      {onCancel ? (
+        <DialogFooter>
+          <Button variant="ghost" disabled={busy} onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={busy || !name.trim()}>
+            {busy ? "Creating…" : "Create workspace"}
+          </Button>
+        </DialogFooter>
+      ) : (
+        <div>
+          <Button type="submit" size="lg" className="w-full" disabled={busy}>
+            {busy ? "Creating…" : "Create workspace"}
+          </Button>
+        </div>
+      )}
     </form>
   );
 }
 
-const STEPS = ["Connect a model", "Add what your business knows", "Meet your visitors where they are"];
-
-/** The dashboard's "New workspace" screen: why, three steps, and the form. */
-export function WorkspaceSetup({
+/** "New workspace" from the sidebar switcher: the form in a modal. */
+export function NewWorkspaceDialog({
+  open,
+  onClose,
   onCreated,
-  onBack,
 }: {
+  open: boolean;
+  onClose: () => void;
   onCreated: (org: Organization) => void | Promise<void>;
-  onBack: () => void;
 }) {
   return (
-    <Surface texture="footprints" intensity="subtle" className="grid grid-cols-12 gap-8 rounded-panel p-8">
-      <div className="col-span-6 flex min-w-0 flex-col gap-4">
-        <p className="eyebrow">First, a place to work</p>
-        <h1 className="text-h1 font-display text-text">
-          Your business,
-          <br />
-          your workspace.
-        </h1>
-        <p className="max-w-copy text-body text-text-2">Bring your agents, knowledge, and website deployments together in one place.</p>
-        <ol className="mt-2 flex flex-col gap-2" aria-label="What comes next">
-          {STEPS.map((label, index) => (
-            <li key={label} className="flex items-center gap-3 rounded-tile border border-border bg-surface px-3 py-2.5 text-label text-text">
-              <span aria-hidden="true" className="font-mono text-keys nums text-text-3">
-                {String(index + 1).padStart(2, "0")}
-              </span>
-              {label}
-            </li>
-          ))}
-        </ol>
-        <div className="mt-2 flex items-end gap-3">
-          <WelcomeMascot motion="idle" scale={3} label="Ami" />
-          <p className="pb-2 text-label text-text-2">Each workspace has its own knowledge, permissions, and activity.</p>
-        </div>
-      </div>
-      <Panel as="section" className="col-span-6 self-start" padding="lg" aria-labelledby="workspace-form-title">
-        <h2 id="workspace-form-title" className="text-h2 font-display text-text">
-          Name your workspace
-        </h2>
-        <p className="mt-1 mb-6 text-label text-text-2">Use your business name. You can change it later.</p>
-        <OrganizationForm onCreated={onCreated} autoFocus />
-        <Button className="mt-4" variant="ghost" onClick={onBack}>
-          Back to workspace
-        </Button>
-      </Panel>
-    </Surface>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Create a workspace"
+      body="Each workspace has its own agents, knowledge and activity."
+      illustration="workspace"
+    >
+      {open && <OrganizationForm onCreated={onCreated} onCancel={onClose} autoFocus />}
+    </Dialog>
   );
 }

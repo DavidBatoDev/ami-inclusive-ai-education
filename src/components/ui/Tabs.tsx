@@ -47,7 +47,7 @@ export function Tabs<V extends string>({ tabs, value, onChange, label, className
 
   return (
     <div className={cn("flex min-w-0 flex-col", className)}>
-      <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className="flex gap-6 border-b border-border">
+      <div role="tablist" aria-label={label} onKeyDown={onKeyDown} className="flex gap-5 border-b border-border">
         {tabs.map((t, i) => {
           const on = t.value === value;
           return (
@@ -64,8 +64,8 @@ export function Tabs<V extends string>({ tabs, value, onChange, label, className
               tabIndex={on ? 0 : -1}
               onClick={() => onChange(t.value)}
               className={cn(
-                "-mb-px inline-flex h-11 items-center border-b-2 text-label whitespace-nowrap transition-colors",
-                on ? "border-text font-semibold text-text" : "border-transparent text-text-2 hover:text-text",
+                "-mb-px inline-flex h-9 items-center border-b-2 text-label whitespace-nowrap transition-[color,border-color] duration-200",
+                on ? "border-accent font-medium text-text" : "border-transparent text-text-3 hover:text-text",
               )}
             >
               {t.label}
@@ -79,7 +79,7 @@ export function Tabs<V extends string>({ tabs, value, onChange, label, className
           id={`${base}-panel-${current.value}`}
           aria-labelledby={`${base}-tab-${current.value}`}
           tabIndex={0}
-          className={cn("pt-6 focus-visible:outline-offset-4", panelClassName)}
+          className={cn("ami-fade-in pt-5 focus-visible:outline-offset-4", panelClassName)}
         >
           {current.panel}
         </div>

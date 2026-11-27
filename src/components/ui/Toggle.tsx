@@ -15,7 +15,7 @@ export type ToggleProps = ChoiceBase;
 function Row(props: { id: string; label: ReactNode; description?: ReactNode; control: ReactNode; className?: string }) {
   const { id, label, description, control, className } = props;
   return (
-    <div className={cn("flex min-h-11 items-start gap-3 py-2.5", className)}>
+    <div className={cn("flex items-start gap-3 py-2", className)}>
       {control}
       <label htmlFor={id} className="flex cursor-pointer flex-col gap-0.5 text-label text-text">
         {label}
@@ -41,7 +41,7 @@ export function Checkbox({ label, description, className, id: idProp, ref, ...re
           id={id}
           type="checkbox"
           {...rest}
-          className="mt-0.5 size-5 shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-focus disabled:cursor-not-allowed"
+          className="mt-0.5 size-4 shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-focus disabled:cursor-not-allowed"
         />
       }
     />
@@ -49,11 +49,11 @@ export function Checkbox({ label, description, className, id: idProp, ref, ...re
 }
 
 const SWITCH = [
-  "relative h-6 w-10 shrink-0 cursor-pointer appearance-none rounded-pill border-[1.5px] border-border-strong bg-surface-2",
+  "relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-pill border border-border-strong bg-border",
   "transition-[background-color,border-color]",
-  "before:absolute before:top-[3px] before:left-[3px] before:size-[15px] before:rounded-pill before:bg-text-2 before:content-['']",
+  "before:absolute before:top-[2px] before:left-[2px] before:size-[14px] before:rounded-pill before:bg-surface before:shadow-card before:content-['']",
   "before:transition-[translate,background-color] before:duration-[var(--ami-dur-fast)] before:ease-gc-out",
-  "checked:border-accent checked:bg-accent checked:before:translate-x-4 checked:before:bg-on-accent",
+  "checked:border-accent checked:bg-accent checked:before:translate-x-4 checked:before:bg-paper",
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-focus",
   "disabled:cursor-not-allowed disabled:border-disabled-border disabled:bg-disabled disabled:before:bg-disabled-text",
 ].join(" ");

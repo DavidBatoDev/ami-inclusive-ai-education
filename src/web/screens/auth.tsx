@@ -1,8 +1,9 @@
 // Sign in, sign up, verify email, forgot and reset password on Supabase Auth
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { AmiSprite, pointPoseFor } from "../../brand";
-import { Button, ErrorNotice, Notice, Surface, TextField, Wordmark, cn } from "../../components/ui";
+import { Illustration, type IllustrationName } from "../../brand/illustrations";
+import { AmiMascot } from "../../brand/mascot/AmiMascot";
+import { Button, ErrorNotice, Notice, TextField, Wordmark, cn } from "../../components/ui";
 import { useGo } from "../app";
 import { auth } from "../api";
 
@@ -46,61 +47,97 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : "Could not c
 
 export function AuthScreen({ mode }: { mode: AuthMode }) {
   return (
-    <main className="grid min-h-dvh grid-cols-1 bg-bg md:grid-cols-12">
-      <AuthStory />
-      <Surface
-        as="section"
-        texture="footprints"
-        intensity="subtle"
+    <main className="grid min-h-dvh grid-cols-1 bg-surface md:grid-cols-12">
+      <section
         aria-labelledby="auth-heading"
-        className="flex items-center justify-center px-6 py-12 md:col-span-7 md:px-16"
+        className="flex flex-col px-6 py-8 md:col-span-6 md:px-14 lg:col-span-5"
       >
-        <AuthForm key={mode} mode={mode} />
-      </Surface>
+        <Wordmark size="md" />
+        <div className="flex flex-1 items-center justify-center py-10">
+          <AuthForm key={mode} mode={mode} />
+        </div>
+        <p className="text-caption text-text-3">Your knowledge. Clear answers. You stay in control.</p>
+      </section>
+      <AuthStory />
     </main>
   );
 }
 
-// ---- left panel ------------------------------------------------------------------------------------
+// ---- story panel -----------------------------------------------------------------------------------
 
 function AuthStory() {
   return (
-    <Surface
-      as="aside"
-      tone="ink"
-      texture="footprints"
-      intensity="subtle"
+    <aside
       aria-label="About Ami"
-      className="hidden flex-col justify-between gap-10 p-10 md:col-span-5 md:flex"
+      className="relative m-3 hidden overflow-hidden rounded-panel border border-border bg-surface-2 md:col-span-6 md:flex md:flex-col md:justify-center lg:col-span-7"
     >
-      <Wordmark size="md" tone="chrome" />
-      <div className="flex flex-col gap-5">
-        <p className="eyebrow">Knowledge into action</p>
-        <h2 className="text-h1 font-display text-text">
-          A little guidance.
-          <br />A lot less friction.
-        </h2>
-        <p className="max-w-copy text-body text-text-2">
-          Teach Ami how your business works.
-          <br />
-          Help visitors find their way and get things done.
-        </p>
-        <div aria-hidden="true" className="mt-4 flex items-center gap-2">
-          <AmiSprite pose={pointPoseFor("right")} scale={5} label="" />
-          <div className="flex min-w-0 flex-col gap-2 rounded-panel border border-border bg-surface p-4 shadow-overlay">
-            <p className="rounded-bubble rounded-bl-code bg-surface-2 px-3 py-2 text-label text-text">
-              Press <b>Share</b>, then add your team. I’ll show you where.
-            </p>
-            <span className="flex items-center gap-2 text-caption text-text-2">
-              <span className="rounded-input border-2 border-text px-2.5 py-1 font-semibold text-text">Share</span>
-              Help center · Sharing
-            </span>
+      <div className="mx-auto flex w-full max-w-lg flex-col gap-8 px-10 py-12">
+        <div className="ami-page-in flex flex-col gap-3">
+          <span className="inline-flex w-fit items-center gap-1.5 rounded-pill border border-border bg-surface px-2.5 py-1 text-caption font-medium text-text-2 shadow-card">
+            <span className="size-1.5 rounded-full bg-accent" />
+            Knowledge into action
+          </span>
+          <h2 className="text-display text-text">
+            A little guidance.
+            <br />
+            <span className="text-text-3">A lot less friction.</span>
+          </h2>
+          <p className="max-w-copy text-body text-text-2">
+            Teach Ami how your business works. Help visitors find their way and get things done.
+          </p>
+        </div>
+
+        {/* A tiny scene: a visitor asks, Ami answers from your knowledge and points at the button. */}
+        <div aria-hidden="true" className="relative">
+          <div className="ami-page-in rounded-panel border border-border bg-surface shadow-overlay" style={{ animationDelay: "120ms" }}>
+            <div className="flex items-center gap-1.5 border-b border-border px-4 py-2.5">
+              <span className="size-2 rounded-full bg-border-strong" />
+              <span className="size-2 rounded-full bg-border-strong" />
+              <span className="size-2 rounded-full bg-border-strong" />
+              <span className="ml-3 h-4 w-40 rounded-pill bg-surface-2" />
+            </div>
+            <div className="flex flex-col gap-3 p-4">
+              <p className="ml-auto max-w-[75%] rounded-bubble rounded-br-md bg-surface-2 px-3 py-2 text-label text-text">
+                How do I add my team?
+              </p>
+              <div className="flex items-end gap-2">
+                <span className="shrink-0">
+                  <AmiMascot pose="pointing" height={56} label="" />
+                </span>
+                <div className="flex max-w-[80%] flex-col gap-2 rounded-bubble rounded-bl-md bg-accent-wash px-3 py-2">
+                  <p className="text-label text-text">
+                    Press <b>Share</b>, then add your team. I’ll show you where.
+                  </p>
+                  <span className="inline-flex w-fit items-center gap-1 rounded-pill bg-surface px-2 py-0.5 text-caption text-accent-text">
+                    Help center · Sharing
+                  </span>
+                </div>
+              </div>
+              <div className="flex justify-end">
+                <span className="target-halo rounded-button bg-inverse px-3 py-1.5 text-label font-medium text-inverse-text">Share</span>
+              </div>
+            </div>
+          </div>
+          <div className="ami-page-in absolute -top-5 -right-4 rounded-panel border border-border bg-surface px-3 py-2 shadow-overlay" style={{ animationDelay: "260ms" }}>
+            <p className="text-caption text-text-3">Answers come from</p>
+            <p className="text-label font-medium text-text">what you publish</p>
           </div>
         </div>
-        <p className="text-label text-text-2">A little help, right where you need it.</p>
+
+        <ul className="grid grid-cols-3 gap-3">
+          {[
+            ["knowledge", "Teach it once"],
+            ["deployments", "Add one script"],
+            ["executions", "Watch it help"],
+          ].map(([name, label], i) => (
+            <li key={name} className="ami-page-in flex flex-col items-center gap-1 text-center" style={{ animationDelay: `${360 + i * 80}ms` }}>
+              <Illustration name={name as IllustrationName} size={96} />
+              <span className="text-caption font-medium text-text-2">{label}</span>
+            </li>
+          ))}
+        </ul>
       </div>
-      <p className="text-caption text-text-2">Your knowledge. Clear answers. You stay in control.</p>
-    </Surface>
+    </aside>
   );
 }
 
@@ -277,12 +314,8 @@ function AuthForm({ mode }: { mode: AuthMode }) {
               : "Send reset link";
 
   return (
-    <div className="flex w-full max-w-md flex-col gap-6">
-      <div className="md:hidden">
-        <Wordmark size="md" />
-      </div>
-      <div className="flex flex-col gap-3">
-        <p className="eyebrow">Ami for business</p>
+    <div className="ami-page-in flex w-full max-w-sm flex-col gap-6">
+      <div className="flex flex-col gap-2">
         <h1 id="auth-heading" className="text-h1 font-display text-text">
           {credentialStep ? "Finish creating your account" : TITLES[mode]}
         </h1>
@@ -294,23 +327,23 @@ function AuthForm({ mode }: { mode: AuthMode }) {
       </div>
 
       {mode === "sign-up" && (
-        <ol aria-label="Sign-up progress" className="flex gap-3">
+        <ol aria-label="Sign-up progress" className="flex items-center gap-2">
           {[
-            ["01", "Email", step === "email"],
-            ["02", "Account details", credentialStep],
-          ].map(([n, label, active]) => (
-            <li
-              key={String(n)}
-              aria-current={active ? "step" : undefined}
-              className={cn(
-                "flex flex-1 items-center gap-2 border-t-2 pt-2 text-label",
-                active ? "border-text font-semibold text-text" : "border-border text-text-2",
-              )}
-            >
-              <span aria-hidden="true" className="font-mono text-keys nums text-text-3">
-                {n}
+            ["1", "Email", step === "email", credentialStep],
+            ["2", "Account details", credentialStep, false],
+          ].map(([n, label, active, done], i) => (
+            <li key={String(n)} aria-current={active ? "step" : undefined} className="flex flex-1 items-center gap-2 text-label">
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "grid size-5 shrink-0 place-items-center rounded-full text-caption font-semibold transition-colors duration-300",
+                  active ? "bg-inverse text-inverse-text" : done ? "bg-accent text-paper" : "bg-surface-2 text-text-3 ring-1 ring-border",
+                )}
+              >
+                {done ? "✓" : n}
               </span>
-              {label}
+              <span className={cn(active ? "font-medium text-text" : "text-text-3")}>{label}</span>
+              {i === 0 && <span aria-hidden="true" className={cn("h-px flex-1 transition-colors duration-300", credentialStep ? "bg-accent" : "bg-border")} />}
             </li>
           ))}
         </ol>
@@ -326,9 +359,9 @@ function AuthForm({ mode }: { mode: AuthMode }) {
           .
         </ErrorNotice>
       ) : (
-        <form ref={formRef} onSubmit={(event) => void submit(event)} className="flex flex-col gap-5">
+        <form ref={formRef} onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
           {credentialStep && (
-            <div className="flex items-center justify-between gap-4 rounded-tile border border-border bg-surface-2 px-4 py-3">
+            <div className="ami-expand flex items-center justify-between gap-4 rounded-tile border border-border bg-surface-2 px-3.5 py-2.5">
               <div className="flex min-w-0 flex-col">
                 <span className="text-caption text-text-2">Email address</span>
                 <p className="truncate text-label font-semibold text-text">{email}</p>
@@ -415,7 +448,8 @@ function AuthForm({ mode }: { mode: AuthMode }) {
           )}
           <Button
             type="submit"
-            className="self-start"
+            size="lg"
+            className="mt-1 w-full"
             data-auth-guide={mode === "sign-up" && !credentialStep ? "continue" : "submit"}
             disabled={busy || canReset === undefined}
           >
@@ -424,21 +458,21 @@ function AuthForm({ mode }: { mode: AuthMode }) {
         </form>
       )}
 
-      <nav aria-label="Account" className="flex flex-wrap gap-x-5 gap-y-2 text-label">
+      <nav aria-label="Account" className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-5 text-label">
         {mode !== "sign-in" && (
-          <a href="/sign-in" onClick={leave("/sign-in")} className="text-text underline underline-offset-4 hover:decoration-2">
+          <a href="/sign-in" onClick={leave("/sign-in")} className="font-medium text-text no-underline hover:text-accent-text">
             Sign in
           </a>
         )}
         {mode === "sign-in" && (
           <>
-            <a href="/sign-up" onClick={leave("/sign-up")} className="text-text underline underline-offset-4 hover:decoration-2">
+            <a href="/sign-up" onClick={leave("/sign-up")} className="font-medium text-text no-underline hover:text-accent-text">
               Create an account
             </a>
-            <a href="/forgot-password" onClick={leave("/forgot-password")} className="text-text underline underline-offset-4 hover:decoration-2">
+            <a href="/forgot-password" onClick={leave("/forgot-password")} className="font-medium text-text no-underline hover:text-accent-text">
               Forgot password?
             </a>
-            <a href="/verify-email" onClick={leave("/verify-email")} className="text-text-2 underline underline-offset-4 hover:decoration-2">
+            <a href="/verify-email" onClick={leave("/verify-email")} className="text-text-3 no-underline hover:text-text">
               Resend verification email
             </a>
           </>
@@ -482,20 +516,18 @@ function fieldHint(kind: GuideTarget, mode: "sign-in" | "sign-up"): string {
   }
 }
 
-/** Ami's pixel pointer: drawn in the accent fill with an ink keyline. Points up-left; flip for right. */
+/** Ami's pointer: a soft accent cursor with a white keyline. Points up-left; flip for right. */
 function PointerArrow({ flip }: { flip: boolean }) {
   return (
     <svg
       width="18"
       height="27"
       viewBox="0 0 16 24"
-      shapeRendering="crispEdges"
       aria-hidden="true"
       focusable="false"
-      className="fill-accent stroke-text"
-      style={{ transform: flip ? undefined : "scaleX(-1)" }}
+      style={{ transform: flip ? undefined : "scaleX(-1)", filter: "drop-shadow(0 2px 3px rgb(20 21 28 / 0.25))" }}
     >
-      <path d="M1 1h2v2h2v2h2v2h2v2h2v2h2v2h2v3H9v2h2v4H7v-4H5v-3H3v3H1V1Z" strokeWidth="1.5" strokeLinejoin="miter" />
+      <path d="M1.5 1.5v17.2l4.3-4 2.9 6.6 2.9-1.3-2.8-6.4h5.9Z" fill="var(--ami-accent-fill)" stroke="#fff" strokeWidth="1.5" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -695,7 +727,7 @@ function AuthGuide({
       )}
       {place.bubble && (
         <span
-          className="ami-rise-in absolute rounded-button bg-inverse px-3 py-2 text-label text-inverse-text shadow-overlay"
+          className="ami-rise-in absolute rounded-panel bg-inverse px-3 py-2 text-label text-inverse-text shadow-overlay"
           style={{ left: place.bubble.left, top: place.bubble.top, width: place.bubble.width }}
         >
           {place.message}

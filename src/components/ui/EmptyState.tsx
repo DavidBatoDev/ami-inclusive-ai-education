@@ -1,12 +1,11 @@
-import { useEffect, type HTMLAttributes, type ReactNode } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 import { ICON_PROPS, Icon, type IconComponent } from "../../brand/icons";
+import { Illustration, type IllustrationName } from "../../brand/illustrations";
 import { T } from "../../brand/lexicon";
 import { AmiSprite, MOMENT_POSE, type Moment } from "../../brand/mascot";
-import { handTip } from "../../brand/mascot/sprites";
-import { injectTextureStyles } from "../../brand/textures";
+import { AmiMascot } from "../../brand/mascot/AmiMascot";
 import { Button } from "./Button";
 import { cn } from "./cn";
-import { TargetHalo } from "./TargetHalo";
 
 export interface EmptyStateAction {
   label: string;
@@ -19,89 +18,89 @@ export interface EmptyStateProps extends Omit<HTMLAttributes<HTMLElement>, "titl
   title: ReactNode;
   /** Why it matters, one line. */
   body?: ReactNode;
-  /** The primary action. The ami points at it and it wears the halo. */
+  /** The primary action. */
   action?: EmptyStateAction;
-  /** Caption under the action: "PDF, TXT or MD · stays on this Mac". */
+  /** A quieter second action. */
+  secondary?: EmptyStateAction;
+  /** Caption under the actions. */
   caption?: ReactNode;
-  /** Show the mascot (default true). */
+  /** Spot illustration (default: the mascot in Ami's moment). */
+  illustration?: IllustrationName;
+  /** Show the mascot when no illustration is given (default true). */
   mascot?: boolean;
-  /**
-   * Ami's moment (MOMENT_POSE). Default "screenHelp" (pointing at the action) when there is an action,
-   * "empty" (clinging to the well) when there is none.
-   */
+  /** Ami's moment (MOMENT_POSE) when the mascot is shown. */
   moment?: Moment;
-  /** Integer sprite scale. Default 6. */
+  /** compact = inside a panel; default = a full section. */
+  size?: "default" | "compact";
+  /** Draw the dashed frame (default true). */
+  framed?: boolean;
+  /** @deprecated v1: kept for compatibility; ignored. */
   scale?: number;
-  /** Pixel-grid texture in the mascot well (default true). */
+  /** @deprecated v1: kept for compatibility; ignored. */
   texture?: boolean;
-  /** Halo on the action (default true). Turn off if another halo is already on screen. */
+  /** @deprecated v1: kept for compatibility; ignored. */
   halo?: boolean;
 }
 
-const WELL_PAD = 16;
-
 /**
- * Empty state: left aligned, max-width 480. Title and body, then the ami in a 1px-bordered
- * pixel-grid well pointing right at the primary action, which wears the sun halo.
+ * Empty state (v1): centered illustration, title, one line, then the actions. Sits in a soft dashed
+ * frame so it reads as "a place waiting for something", not an error.
  */
 export function EmptyState({
   title,
   body,
   action,
+  secondary,
   caption,
+  illustration,
   mascot = true,
   moment,
-  scale = 6,
-  texture = true,
-  halo = true,
+  size = "default",
+  framed = true,
+  scale: _scale,
+  texture: _texture,
+  halo: _halo,
   className,
   ...rest
 }: EmptyStateProps) {
-  useEffect(() => {
-    if (texture) injectTextureStyles();
-  }, [texture]);
-
-  const s = Math.max(3, Math.round(scale));
+  const compact = size === "compact";
   const pose = MOMENT_POSE[moment ?? (action ? "screenHelp" : "empty")];
-  // Align the button's vertical center with the sprite's hand (pointing poses), else top-align.
-  const handY = WELL_PAD + (handTip(false, pose).row + 0.5) * s;
-  const buttonTop = Math.max(0, Math.round(handY - 24));
-
-  const button = action ? (
-    <Button icon={action.icon} onClick={action.onClick}>
-      {action.label}
-    </Button>
-  ) : null;
-
   return (
-    <section {...rest} className={cn("flex max-w-[480px] flex-col gap-6 text-left", className)}>
-      <div className="flex flex-col gap-2">
-        <h2 className="text-h2 font-display text-text">{title}</h2>
+    <section
+      {...rest}
+      className={cn(
+        "ami-page-in flex flex-col items-center text-center",
+        compact ? "gap-3 px-6 py-8" : "gap-4 px-8 py-12",
+        framed && "rounded-panel border border-dashed border-border-strong bg-surface",
+        className,
+      )}
+    >
+      {illustration ? (
+        <Illustration name={illustration} size={compact ? 120 : 168} float={!compact} />
+      ) : mascot ? (
+        <span className={compact ? undefined : "ami-float"}>
+          <AmiMascot pose={pose} height={compact ? 72 : 96} label="" />
+        </span>
+      ) : null}
+      <div className="flex max-w-md flex-col items-center gap-1">
+        <h2 className={cn(compact ? "text-title" : "text-h2", "font-display text-text")}>{title}</h2>
         {body && <p className="text-body text-text-2">{body}</p>}
       </div>
-      <div className="flex items-start gap-3">
-        {mascot && (
-          <div
-            className={cn(
-              "shrink-0 rounded-panel border border-border",
-              texture && "ami-tex-grid-cell ami-tex-layer",
-            )}
-            style={{ padding: WELL_PAD }}
-          >
-            <AmiSprite
-              pose={pose}
-              scale={s}
-              label={pose === MOMENT_POSE.screenHelp ? T.mascot.pointingAtAction : T.mascot.name}
-            />
-          </div>
-        )}
-        {action && (
-          <div className="flex flex-col items-start gap-2" style={{ paddingTop: mascot ? buttonTop : 0 }}>
-            {halo ? <TargetHalo>{button}</TargetHalo> : button}
-            {caption && <p className="text-caption text-text-3">{caption}</p>}
-          </div>
-        )}
-      </div>
+      {(action || secondary) && (
+        <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+          {action && (
+            <Button icon={action.icon} onClick={action.onClick}>
+              {action.label}
+            </Button>
+          )}
+          {secondary && (
+            <Button variant="secondary" icon={secondary.icon} onClick={secondary.onClick}>
+              {secondary.label}
+            </Button>
+          )}
+        </div>
+      )}
+      {caption && <p className="text-caption text-text-3">{caption}</p>}
     </section>
   );
 }
@@ -131,7 +130,7 @@ export function ErrorNotice({
   ...rest
 }: ErrorNoticeProps) {
   return (
-    <div role="alert" {...rest} className={cn("flex items-start gap-4 rounded-button bg-danger-wash p-4", className)}>
+    <div role="alert" {...rest} className={cn("ami-fade-in flex items-start gap-3 rounded-panel border border-danger/25 bg-danger-wash px-4 py-3", className)}>
       {mascot && (
         <AmiSprite
           pose={MOMENT_POSE[moment]}
@@ -143,12 +142,12 @@ export function ErrorNotice({
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p className="flex items-start gap-2 text-row text-danger">
           {/* The confused ami already says "failed"; the icon only stands in when he is not shown. */}
-          {!mascot && <Icon.failed {...ICON_PROPS} className="-my-0.5" />}
+          {!mascot && <Icon.failed {...ICON_PROPS} size={16} className="mt-0.5" />}
           <span>{title}</span>
         </p>
-        {children && <div className={cn("text-body text-text", !mascot && "pl-8")}>{children}</div>}
+        {children && <div className={cn("text-label text-text-2", !mascot && "pl-6")}>{children}</div>}
         {onRetry && (
-          <div className={cn("pt-2", !mascot && "pl-8")}>
+          <div className={cn("pt-2", !mascot && "pl-6")}>
             <Button variant="secondary" size="sm" icon={Icon.retry} onClick={onRetry}>
               {retryLabel}
             </Button>

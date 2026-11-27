@@ -238,3 +238,45 @@ dialog.ami-dialog.ami-drawer.ami-closing {
   scrollbar-width: thin;
   scrollbar-color: var(--ami-border-strong) transparent;
 }
+
+/* ---------- Illustration palette (illustrations.tsx) ---------- */
+.ami-illo {
+  --illo-bg: #fff0f6;
+  --illo-card: #ffffff;
+  --illo-line: #2b2d3a;
+  --illo-ink: #2b2d3a;
+  --illo-muted: #e6e6ec;
+  --illo-pink: #ff4fa0;
+  --illo-pink-soft: #ffc6de;
+  --illo-sun: #ffd93d;
+  --illo-mint: #7eeabb;
+  --illo-peach: #ffe0ce;
+}
+:root[data-theme="dark"] .ami-illo,
+.surface--ink .ami-illo,
+.surface--dark .ami-illo {
+  --illo-bg: #2a1622;
+  --illo-card: #23242e;
+  --illo-line: #c9cad6;
+  --illo-ink: #c9cad6;
+  --illo-muted: #3a3c4a;
+  --illo-pink: #ff4fa0;
+  --illo-pink-soft: #7c2f58;
+  --illo-sun: #e9c52f;
+  --illo-mint: #3fbf8a;
+  --illo-peach: #6b4a3c;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .ami-illo {
+    --illo-bg: #2a1622;
+    --illo-card: #23242e;
+    --illo-line: #c9cad6;
+    --illo-ink: #c9cad6;
+    --illo-muted: #3a3c4a;
+    --illo-pink: #ff4fa0;
+    --illo-pink-soft: #7c2f58;
+    --illo-sun: #e9c52f;
+    --illo-mint: #3fbf8a;
+    --illo-peach: #6b4a3c;
+  }
+}

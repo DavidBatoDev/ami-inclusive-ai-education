@@ -42,14 +42,14 @@ export function Panel({
         tone === "surface" ? "bg-surface" : "bg-surface-2",
         elevation === 1 && "shadow-card",
         elevation === 2 && "shadow-overlay",
-        padding === "md" && "p-5",
-        padding === "lg" && "p-8",
+        padding === "md" && "p-4",
+        padding === "lg" && "p-6",
         className,
       )}
     >
       {hasHeader && (
-        <header className="mb-4 flex items-start justify-between gap-4">
-          <div className="flex min-w-0 flex-col gap-1.5">
+        <header className="mb-3 flex items-start justify-between gap-4">
+          <div className="flex min-w-0 flex-col gap-0.5">
             {eyebrow && <p className="eyebrow">{eyebrow}</p>}
             {title && <h2 className="text-h2 font-display text-text">{title}</h2>}
           </div>

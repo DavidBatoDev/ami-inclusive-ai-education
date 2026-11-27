@@ -4,13 +4,13 @@ import { cn } from "./cn";
 import { Keycap } from "./Keycap";
 import type { Platform } from "./platform";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost";
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 export type ButtonSize = "sm" | "md" | "lg";
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  /** primary = solid inverse (ink on light, mist on dark). secondary = outlined. ghost = underlined text. */
+  /** primary = solid inverse (ink on light, mist on dark). secondary = outlined. ghost = quiet text. danger = destructive. */
   variant?: ButtonVariant;
-  /** sm 44px, md 48px (default), lg 52px (hero). */
+  /** sm 32px, md 36px (default), lg 44px (auth, hero). */
   size?: ButtonSize;
   /** Leading icon from Icon (src/brand/icons), 24px. Only when the icon adds meaning (add, start, try again). */
   icon?: IconComponent;
@@ -23,20 +23,23 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT: Record<ButtonVariant, string> = {
   primary:
-    "border-2 border-inverse bg-inverse text-inverse-text hover:border-text-2 hover:bg-text-2 " +
-    "disabled:border-disabled-border disabled:bg-disabled disabled:text-disabled-text",
+    "border border-inverse bg-inverse text-inverse-text shadow-card hover:opacity-90 " +
+    "disabled:border-disabled-border disabled:bg-disabled disabled:text-disabled-text disabled:shadow-none disabled:opacity-100",
   secondary:
-    "border-2 border-text bg-surface text-text hover:bg-surface-2 " +
-    "disabled:border-disabled-border disabled:bg-disabled disabled:text-disabled-text",
+    "border border-border-strong bg-surface text-text shadow-card hover:border-text-3 hover:bg-surface-2 " +
+    "disabled:border-disabled-border disabled:bg-disabled disabled:text-disabled-text disabled:shadow-none",
   ghost:
-    "border-0 bg-transparent px-1 text-text underline decoration-1 underline-offset-4 hover:decoration-2 " +
-    "disabled:text-disabled-text disabled:no-underline",
+    "border border-transparent bg-transparent text-text-2 hover:bg-surface-2 hover:text-text " +
+    "disabled:text-disabled-text disabled:hover:bg-transparent",
+  danger:
+    "border border-danger bg-danger text-paper shadow-card hover:opacity-90 " +
+    "disabled:border-disabled-border disabled:bg-disabled disabled:text-disabled-text disabled:shadow-none",
 };
 
 const SIZE: Record<ButtonSize, string> = {
-  sm: "h-11 px-4 text-label leading-5",
-  md: "h-12 px-5 text-body leading-5",
-  lg: "h-[52px] px-6 text-body leading-5",
+  sm: "h-8 px-3 text-label",
+  md: "h-9 px-3.5 text-label",
+  lg: "h-11 px-5 text-body",
 };
 
 /** Primary / secondary / ghost button. Sentence-case labels, one primary per view. */
@@ -65,16 +68,15 @@ export function Button({
       type={type}
       {...rest}
       className={cn(
-        "inline-flex min-h-11 shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-button font-semibold",
-        "transition-[background-color,border-color,color,text-decoration-thickness,translate] active:translate-y-px",
-        "disabled:cursor-not-allowed disabled:active:translate-y-0",
-        variant !== "ghost" && SIZE[size],
-        variant === "ghost" && (size === "sm" ? "text-label leading-5" : "text-body leading-5"),
+        "inline-flex shrink-0 select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-button font-medium",
+        "transition-[background-color,border-color,color,opacity,transform,box-shadow] duration-150 active:scale-[.98]",
+        "disabled:cursor-not-allowed disabled:active:scale-100",
+        SIZE[size],
         VARIANT[variant],
         className,
       )}
     >
-      {Icon && <Icon {...ICON_PROPS} className="-my-1 -ml-1" />}
+      {Icon && <Icon {...ICON_PROPS} size={size === "lg" ? 18 : 16} className="-ml-0.5" />}
       {children}
       {cap && <span className="-mr-1 inline-flex">{cap}</span>}
     </button>
@@ -89,7 +91,7 @@ export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonEle
   label: string;
   /** default = quiet text-2 icon. accent = ami fill (mic or the single main action only). chrome = inside the session bar. */
   variant?: IconButtonVariant;
-  /** md 48px (default), sm 44px (dense rows, composer, session bar). */
+  /** md 36px (default), sm 32px (dense rows). */
   size?: "sm" | "md";
   /** Toggle / hold state, sets aria-pressed. */
   pressed?: boolean;
@@ -128,14 +130,14 @@ export function IconButton({
       title={noTooltip ? undefined : label}
       {...rest}
       className={cn(
-        "inline-grid shrink-0 select-none place-items-center rounded-button transition-[background-color,color,filter,translate] active:translate-y-px",
-        size === "md" ? "size-12" : "size-11",
+        "inline-grid shrink-0 select-none place-items-center rounded-button transition-[background-color,color,filter,transform] active:scale-95",
+        size === "md" ? "size-9" : "size-8",
         ICON_VARIANT[variant],
         "disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-text disabled:hover:brightness-100",
         className,
       )}
     >
-      <Icon {...ICON_PROPS} />
+      <Icon {...ICON_PROPS} size={size === "md" ? 18 : 16} />
     </button>
   );
 }

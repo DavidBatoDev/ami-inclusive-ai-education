@@ -1,11 +1,13 @@
 // Website deployments: the per-deployment panels (users and limits, app map, install).
-import { useState, type FormEvent } from "react";
+// They render inside the deployment dialogs (manage drawer, install dialog, new-deployment stepper).
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ICON_PROPS, Icon } from "../../brand/icons";
-import { Button, Kw, Notice, TextField, Toggle } from "../../components/ui";
+import { Button, EmptyState, ErrorNotice, Kw, Notice, Skeleton, TextField, Toggle, cn } from "../../components/ui";
 import { forgetScreen, installSnippet, listAppMap, updateDeployment, type AppScreen, type Deployment } from "../api";
 import { useApp } from "../app";
 import { Confirm, fmtDate, useAsync } from "../ui";
-import { Code, StateChip, SubHeading, errText, plural, type Tone } from "./knowledge-shared";
+import { StateChip, SubHeading, errText, plural, type Tone } from "./knowledge-shared";
+import { PLATFORMS, snippetParts, type PlatformId } from "./templates/deployments";
 
 type Notify = (message: string) => void;
 
@@ -16,6 +18,43 @@ const userHash = createHmac("sha256", process.env.AMI_SITE_SECRET)
 const PYTHON_SIGN = `import hashlib, hmac, os
 user_hash = hmac.new(os.environ["AMI_SITE_SECRET"].encode(),
                      str(user.id).encode(), hashlib.sha256).hexdigest()`;
+
+/** Code block with a language label and a Copy button that confirms in place. */
+export function CodeBlock({ code, label, lang, notify }: { code: string; label: string; lang: string; notify?: Notify }) {
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => setCopied(false), 2000);
+      notify?.(`${label} copied`);
+    } catch {
+      notify?.("Select the code and copy it");
+    }
+  }
+  return (
+    <figure className="overflow-hidden rounded-tile border border-border bg-surface-2">
+      <figcaption className="flex items-center justify-between gap-3 border-b border-border py-1 pr-1 pl-3">
+        <span className="text-caption font-medium text-text-3">{lang}</span>
+        <button
+          type="button"
+          onClick={() => void copy()}
+          aria-label={`Copy ${label.toLowerCase()}`}
+          className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-caption font-medium text-text-2 transition-colors hover:bg-surface hover:text-text"
+        >
+          {copied ? <Icon.check {...ICON_PROPS} size={14} className="text-accent-text" /> : <Icon.copy {...ICON_PROPS} size={14} />}
+          {copied ? "Copied" : "Copy"}
+        </button>
+      </figcaption>
+      <pre aria-label={label} className="ami-scroll overflow-x-auto p-3 font-mono text-keys leading-5 whitespace-pre text-text">
+        {code}
+      </pre>
+    </figure>
+  );
+}
 
 /** Signed-in users and the daily run limit for one deployment. */
 export function IdentityPanel({ deployment, onChange, notify }: { deployment: Deployment; onChange: (d: Deployment) => void; notify: Notify }) {
@@ -50,19 +89,19 @@ export function IdentityPanel({ deployment, onChange, notify }: { deployment: De
 
   return (
     <div className="flex flex-col gap-5">
-      <dl className="grid grid-cols-2 gap-4">
-        <div className="flex flex-col gap-1">
-          <dt className="text-caption text-text-2">Accepted visitors</dt>
+      <dl className="grid grid-cols-2 overflow-hidden rounded-tile border border-border">
+        <div className="flex flex-col gap-0.5 border-r border-border px-4 py-3">
+          <dt className="text-caption text-text-3">Accepted visitors</dt>
           <dd className="text-row text-text">{deployment.require_signed_users ? "Signed-in users only" : "Anyone on your site"}</dd>
         </div>
-        <div className="flex flex-col gap-1">
-          <dt className="text-caption text-text-2">Runs per user per day</dt>
-          <dd className="font-mono text-row nums text-text">{deployment.daily_user_run_limit.toLocaleString()}</dd>
+        <div className="flex flex-col gap-0.5 px-4 py-3">
+          <dt className="text-caption text-text-3">Runs per user per day</dt>
+          <dd className="text-row nums text-text">{deployment.daily_user_run_limit.toLocaleString()}</dd>
         </div>
       </dl>
 
       {canEdit && (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3">
           <Toggle
             label="Accept signed-in users only"
             description="Available once site secrets ship. Turning it on now would lock every visitor out."
@@ -74,13 +113,15 @@ export function IdentityPanel({ deployment, onChange, notify }: { deployment: De
               void update({ require_signed_users: on }, on ? "Only signed-in users can start Ami now" : "Anyone on your site can start Ami again");
             }}
           />
-          <form className="flex flex-wrap items-end gap-3" onSubmit={saveLimit}>
-            <TextField label="Daily runs per user" inputMode="numeric" className="w-48" value={limit} error={limitError || undefined} onChange={(e) => setLimit(e.target.value)} />
-            <Button type="submit" variant="secondary" size="sm" disabled={busy || limit === String(deployment.daily_user_run_limit)}>Save limit</Button>
+          <form className="flex flex-wrap items-end gap-2" onSubmit={saveLimit}>
+            <TextField label="Daily runs per user" inputMode="numeric" className="w-44" inputClassName="nums" value={limit} error={limitError || undefined} onChange={(e) => setLimit(e.target.value)} />
+            <Button type="submit" variant="secondary" disabled={busy || limit === String(deployment.daily_user_run_limit)}>
+              {busy ? "Saving…" : "Save limit"}
+            </Button>
           </form>
         </div>
       )}
-      {error && <p role="alert" className="text-label text-danger">{error}</p>}
+      {error && <ErrorNotice title="That change wasn't saved.">{error}</ErrorNotice>}
 
       <Notice title="Site secrets aren't available in this build yet.">
         Creating and rotating the secret comes later. Until then, user hashes can't be checked.
@@ -90,10 +131,10 @@ export function IdentityPanel({ deployment, onChange, notify }: { deployment: De
         <SubHeading>How to sign a user</SubHeading>
         <p className="text-label text-text-2">
           Sign the user id with HMAC-SHA256 and your site secret, on your server. Add <Kw>data-user-id</Kw> and <Kw>data-user-hash</Kw> to the script tag,
-          or call <code className="font-mono text-keys">window.Ami.identify({"{ userId, userHash }"})</code> after sign-in.
+          or call <code className="rounded-code bg-surface-2 px-1 font-mono text-keys">window.Ami.identify({"{ userId, userHash }"})</code> after sign-in.
         </p>
-        <Code label="Node.js example">{NODE_SIGN}</Code>
-        <Code label="Python example">{PYTHON_SIGN}</Code>
+        <CodeBlock code={NODE_SIGN} label="Node.js example" lang="Node.js" notify={notify} />
+        <CodeBlock code={PYTHON_SIGN} label="Python example" lang="Python" notify={notify} />
       </div>
     </div>
   );
@@ -130,40 +171,51 @@ export function AppMapPanel({ deployment, onChange, notify }: { deployment: Depl
 
   const screens = map.data ?? [];
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <p className="text-label text-text-2">Ami learns your screens as it helps, so the next request starts ahead. Ids, emails and amounts become placeholders.</p>
       {canEdit && (
         <Toggle label="Learn screens from visits" checked={deployment.learn_app_map} disabled={busy} onChange={(e) => void toggle(e.currentTarget.checked)} />
       )}
-      {error && <p role="alert" className="text-label text-danger">{error}</p>}
+      {error && <ErrorNotice title="That change wasn't saved.">{error}</ErrorNotice>}
 
       {map.loading && !map.data ? (
-        <p role="status" className="flex items-center gap-2 text-label text-text-2">
-          <Icon.processing {...ICON_PROPS} className="ami-icon-spin" /> Loading the app map…
-        </p>
+        <div role="status" aria-busy="true" className="flex flex-col overflow-hidden rounded-tile border border-border">
+          <span className="sr-only">Loading the app map…</span>
+          {[0, 1, 2].map((i) => (
+            <div key={i} aria-hidden="true" className="flex flex-col gap-2 border-b border-border px-3 py-3 last:border-b-0">
+              <Skeleton width={["42%", "56%", "36%"][i]} height={11} />
+              <Skeleton width="28%" height={9} />
+            </div>
+          ))}
+        </div>
       ) : map.error && !map.data ? (
-        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-button bg-danger-wash px-4 py-3">
-          <p className="flex-1 text-label text-danger">The app map could not be loaded.</p>
-          <Button variant="secondary" size="sm" icon={Icon.retry} onClick={() => void map.reload()}>Try again</Button>
-        </div>
+        <ErrorNotice title="The app map could not be loaded." onRetry={() => void map.reload()}>
+          {map.error}
+        </ErrorNotice>
       ) : !screens.length ? (
-        <div className="rounded-button border border-border bg-surface-2 px-4 py-3">
-          <p className="text-row text-text">No screens yet.</p>
-          <p className="text-label text-text-2">{deployment.learn_app_map ? "Screens appear after visitors use Ami on your site." : "Learning is paused, so no screens are recorded."}</p>
-        </div>
+        <EmptyState
+          size="compact"
+          illustration="website"
+          title="No screens yet"
+          body={deployment.learn_app_map ? "Screens appear after visitors use Ami on your site." : "Learning is paused, so no screens are recorded."}
+        />
       ) : (
-        <ul className="flex flex-col" aria-label="Learned screens">
+        <ul className="ami-stagger flex flex-col overflow-hidden rounded-tile border border-border" aria-label="Learned screens">
           {screens.map((s) => {
             const expanded = open === s.id;
             return (
-              <li key={s.id} className="border-b border-border py-2 last:border-b-0">
+              <li key={s.id} className="border-b border-border last:border-b-0">
                 <button
                   type="button"
                   aria-expanded={expanded}
                   onClick={() => setOpen(expanded ? null : s.id)}
-                  className="flex min-h-11 w-full items-center gap-3 rounded-button px-2 text-left hover:bg-surface-2"
+                  className={cn("flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors hover:bg-surface-2", expanded && "bg-surface-2")}
                 >
-                  {expanded ? <Icon.less {...ICON_PROPS} className="shrink-0 text-text-2" /> : <Icon.more {...ICON_PROPS} className="shrink-0 text-text-2" />}
+                  <Icon.chevronRight
+                    {...ICON_PROPS}
+                    size={16}
+                    className={cn("shrink-0 text-text-3 transition-transform duration-200", expanded && "rotate-90")}
+                  />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-mono text-label text-text">{s.route_pattern}</span>
                     <span className="block truncate text-caption text-text-3">
@@ -172,14 +224,16 @@ export function AppMapPanel({ deployment, onChange, notify }: { deployment: Depl
                   </span>
                 </button>
                 {expanded && (
-                  <div className="flex flex-col gap-3 py-3 pl-11">
+                  <div className="ami-expand flex flex-col gap-3 border-t border-border bg-surface-2 py-3 pr-3 pl-10">
                     {s.controls.length ? (
-                      <ul className="flex flex-col gap-2">
+                      <ul className="flex flex-col gap-1.5">
                         {s.controls.map((c) => {
                           const r = riskOf(c.risk_class);
                           return (
                             <li key={c.id} className="flex items-center justify-between gap-3">
-                              <span className="min-w-0 truncate text-label text-text">{c.label} <span className="text-text-3">· {c.role}</span></span>
+                              <span className="min-w-0 truncate text-label text-text">
+                                {c.label} <span className="text-text-3">· {c.role}</span>
+                              </span>
                               <StateChip tone={r.tone}>{r.label}</StateChip>
                             </li>
                           );
@@ -190,7 +244,9 @@ export function AppMapPanel({ deployment, onChange, notify }: { deployment: Depl
                     )}
                     {canEdit && (
                       <div>
-                        <Button variant="ghost" size="sm" onClick={() => setForgetting(s)}>Forget this screen</Button>
+                        <Button variant="ghost" size="sm" icon={Icon.delete} className="-ml-2" onClick={() => setForgetting(s)}>
+                          Forget this screen
+                        </Button>
                       </div>
                     )}
                   </div>
@@ -222,51 +278,106 @@ export function AppMapPanel({ deployment, onChange, notify }: { deployment: Depl
   );
 }
 
-function hostOf(origin: string) {
-  try { return new URL(origin).host; } catch { return origin; }
+export function hostOf(origin: string) {
+  try {
+    return new URL(origin).host;
+  } catch {
+    return origin;
+  }
 }
 
-/** Copy the snippet, paste it, open the site. */
-export function InstallPanel({ deployment, notify }: { deployment: Deployment; notify: Notify }) {
-  const snippet = installSnippet(deployment.public_id);
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(snippet);
-      notify("Snippet copied");
-    } catch {
-      notify("Select the snippet and copy it");
-    }
-  }
-  const step = (n: number, label: string) => (
-    <p className="flex items-baseline gap-2 text-row text-text">
-      <span className="font-mono text-keys nums text-text-3">{n}</span>
-      {label}
-    </p>
-  );
+/** "Open acme.ph" buttons for a deployment's origins. */
+export function OpenSiteLinks({ origins }: { origins: string[] }) {
   return (
-    <ol className="flex flex-col gap-6">
-      <li className="flex flex-col gap-3">
-        {step(1, "Copy your installation snippet")}
-        <Code label="Installation snippet">{snippet}</Code>
-        <div>
-          <Button variant="secondary" size="sm" icon={Icon.duplicate} onClick={() => void copy()}>Copy snippet</Button>
-        </div>
-      </li>
-      <li className="flex flex-col gap-2">
-        {step(2, "Paste it before </body>")}
-        <p className="text-label text-text-2">Or in your website builder's custom code. It holds a public id only; your provider key stays on the server.</p>
-      </li>
-      <li className="flex flex-col gap-2">
-        {step(3, "Open your website and try it")}
-        <p className="text-label text-text-2">Ask something from your published knowledge, then try a page action.</p>
-        <div className="flex flex-wrap gap-4">
-          {deployment.allowed_origins.map((o) => (
-            <a key={o} href={o} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-label underline underline-offset-4">
-              Open {hostOf(o)} ↗
-            </a>
+    <div className="flex flex-wrap gap-2">
+      {origins.map((o) => (
+        <a
+          key={o}
+          href={o}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex h-8 items-center gap-1.5 rounded-button border border-border-strong bg-surface px-3 text-label font-medium text-text no-underline shadow-card transition-colors hover:bg-surface-2"
+        >
+          Open {hostOf(o)}
+          <Icon.openExternal {...ICON_PROPS} size={14} className="text-text-3" />
+        </a>
+      ))}
+    </div>
+  );
+}
+
+/** Platform picker: one pill per install template (radio group). */
+function PlatformPicker({ value, onChange }: { value: PlatformId; onChange: (id: PlatformId) => void }) {
+  return (
+    <div role="radiogroup" aria-label="Where is your website built?" className="flex flex-wrap gap-1.5">
+      {PLATFORMS.map((p) => {
+        const on = p.id === value;
+        return (
+          <button
+            key={p.id}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => onChange(p.id)}
+            className={cn(
+              "inline-flex h-8 items-center gap-1.5 rounded-pill border px-3 text-label transition-[background-color,border-color,color,box-shadow] duration-150",
+              on
+                ? "border-accent bg-accent-wash font-medium text-accent-text ring-2 ring-accent-wash"
+                : "border-border bg-surface text-text-2 hover:border-border-strong hover:text-text",
+            )}
+          >
+            {on && <Icon.check {...ICON_PROPS} size={13} strokeWidth={2.5} />}
+            {p.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Install guide built from platform templates: pick where the site is built, follow its steps,
+ * copy the tailored code. The snippet always comes from installSnippet(public_id).
+ */
+export function InstallPanel({ deployment, notify, showLinks = true }: { deployment: Deployment; notify: Notify; showLinks?: boolean }) {
+  const parts = snippetParts(installSnippet(deployment.public_id));
+  const [platform, setPlatform] = useState<PlatformId>("html");
+  const t = PLATFORMS.find((p) => p.id === platform) ?? PLATFORMS[0];
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-2">
+        <p className="text-caption font-medium text-text-3">Where is your website built?</p>
+        <PlatformPicker value={platform} onChange={setPlatform} />
+      </div>
+      <div key={platform} className="ami-fade-in flex flex-col gap-3 rounded-tile border border-border bg-surface p-3.5">
+        <p className="flex items-start gap-2 text-label text-text-2">
+          <Icon.info {...ICON_PROPS} size={15} className="mt-0.5 shrink-0 text-text-3" />
+          <span>
+            <span className="font-medium text-text">{t.label}:</span> {t.where}
+          </span>
+        </p>
+        <ol className="flex flex-col gap-2">
+          {t.steps.map((s, i) => (
+            <li key={s} className="flex items-start gap-2.5 text-label text-text">
+              <span aria-hidden="true" className="grid size-5 shrink-0 place-items-center rounded-full bg-surface-2 text-caption font-semibold nums text-text-2">
+                {i + 1}
+              </span>
+              <span className="pt-px">{s}</span>
+            </li>
           ))}
+        </ol>
+        <CodeBlock code={t.code(parts)} label={`${t.label} snippet`} lang={t.lang} notify={notify} />
+      </div>
+      <p className="flex items-center gap-2 text-caption text-text-3">
+        <Icon.lock {...ICON_PROPS} size={13} />
+        The snippet holds a public id only; your provider key stays on the server.
+      </p>
+      {showLinks && deployment.allowed_origins.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <p className="text-caption font-medium text-text-3">Then open your website and ask something you published</p>
+          <OpenSiteLinks origins={deployment.allowed_origins} />
         </div>
-      </li>
-    </ol>
+      )}
+    </div>
   );
 }
