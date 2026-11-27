@@ -6,14 +6,18 @@
 //   ingest        { version_id }      start/retry extraction of a queued/failed version
 //   cancel        { source_id }        cancel queued/running versions
 //   delete_source { source_id }
+//   view          { version_id }      → { text, chunk_count, truncated }  extracted text, chunks joined in order
 //   search        { agent_id, query, category?, application?, page_url?, limit? }  (all active content)
 import { admin, body, caller, HttpError, json, requireRole, serve } from "../_shared/http.ts";
-import { chunk, crawl, embed, extractDocx, extractPdf, splitMarkdown, type Section } from "../_shared/knowledge.ts";
+import { chunk, crawl, embed, extractDocx, extractPdf, extractPptx, splitMarkdown, type Section } from "../_shared/knowledge.ts";
 
 // deno-lint-ignore no-explicit-any
 declare const EdgeRuntime: any;
 const BUCKET = "knowledge";
-const KINDS = { md: "text/markdown", markdown: "text/markdown", txt: "text/plain", pdf: "application/pdf", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" } as const;
+const MAX_FILE = 25 * 1024 * 1024;
+const VIEW_CAP = 200_000;
+const KINDS = { md: "text/markdown", markdown: "text/markdown", txt: "text/plain", pdf: "application/pdf", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation" } as const;
 
 serve(async (req) => {
   const { db, userId } = await caller(req);
@@ -45,7 +49,7 @@ serve(async (req) => {
     } else {
       const filename = String(b.filename ?? "").split(/[\\/]/).pop() ?? "";
       const ext = filename.split(".").pop()?.toLowerCase() ?? "";
-      if (!(ext in KINDS)) throw new HttpError(400, "Upload a PDF, DOCX, Markdown or text file");
+      if (!(ext in KINDS)) throw new HttpError(400, "Upload a PDF, DOCX, PPTX, Markdown or text file");
       row.filename = filename; row.media_type = KINDS[ext as keyof typeof KINDS];
     }
     const { data: v, error } = await sb.from("knowledge_versions").insert(row).select("*").single();
@@ -104,6 +108,28 @@ serve(async (req) => {
       await sb.from("knowledge_sources").delete().eq("id", src.id);
       return json({ ok: true });
     }
+    case "view": {
+      await requireRole(db, userId, orgId, ["owner", "admin", "member"]);
+      const { data: v } = await sb.from("knowledge_versions").select("id, chunk_count").eq("org_id", orgId).eq("id", b.version_id).maybeSingle();
+      if (!v) throw new HttpError(404, "Version not found");
+      let text = "";
+      let last = "";
+      let truncated = false;
+      for (let from = 0; !truncated; from += 1000) {
+        const { data: rows, error } = await sb.from("knowledge_chunks").select("location, content").eq("version_id", v.id)
+          .order("ordinal", { ascending: true }).range(from, from + 999);
+        if (error) throw new HttpError(400, error.message);
+        for (const r of rows ?? []) {
+          const loc = String(r.location ?? "");
+          const piece = (loc && loc !== last ? `${text ? "\n\n" : ""}## ${loc}\n\n` : text ? "\n\n" : "") + r.content;
+          last = loc;
+          if (text.length + piece.length > VIEW_CAP) { text += piece.slice(0, VIEW_CAP - text.length); truncated = true; break; }
+          text += piece;
+        }
+        if ((rows ?? []).length < 1000) break;
+      }
+      return json({ text, chunk_count: v.chunk_count ?? 0, truncated });
+    }
     case "search": {
       await requireRole(db, userId, orgId, ["owner", "admin", "member"]);
       const query = String(b.query ?? "").trim();
@@ -149,11 +175,11 @@ async function ingest(versionId: string) {
     } else {
       const { data: file, error } = await sb.storage.from(BUCKET).download(v.storage_path);
       if (error || !file) throw new Error("The uploaded file is missing. Upload it again.");
-      if (file.size > 20 * 1024 * 1024) throw new Error("Files can be up to 20 MB");
+      if (file.size > MAX_FILE) throw new Error("Files can be up to 25 MB");
       const bytes = new Uint8Array(await file.arrayBuffer());
       await sb.from("knowledge_versions").update({ byte_size: bytes.length }).eq("id", v.id);
       const ext = String(v.filename).split(".").pop()?.toLowerCase();
-      sections = ext === "pdf" ? await extractPdf(bytes) : ext === "docx" ? await extractDocx(bytes) : splitMarkdown(new TextDecoder().decode(bytes), v.knowledge_sources.title);
+      sections = ext === "pdf" ? await extractPdf(bytes) : ext === "docx" ? await extractDocx(bytes) : ext === "pptx" ? await extractPptx(bytes) : splitMarkdown(new TextDecoder().decode(bytes), v.knowledge_sources.title);
     }
     const chunks = chunk(sections);
     if (!chunks.length) throw new Error("No text found to learn from");

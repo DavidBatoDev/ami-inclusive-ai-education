@@ -45,6 +45,33 @@ export async function extractDocx(bytes: Uint8Array): Promise<Section[]> {
   return splitMarkdown(htmlToMarkdown(html), "Document");
 }
 
+/** PowerPoint: one section per slide ("Slide N"), text runs in reading order; speaker notes appended when present. */
+export async function extractPptx(bytes: Uint8Array): Promise<Section[]> {
+  const JSZip = (await import("npm:jszip@3.10.1")).default;
+  const zip = await JSZip.loadAsync(bytes);
+  const slideNo = (name: string) => Number(/(\d+)\.xml$/.exec(name)?.[1] ?? 0);
+  const slides = Object.keys(zip.files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((a, b) => slideNo(a) - slideNo(b));
+  if (slides.length > 1000) throw new Error("Presentation has more than 1000 slides");
+  const runs = (xml: string) =>
+    xml.split(/<\/a:p>/).map((p) => [...p.matchAll(/<a:t(?:\s[^>]*)?>([\s\S]*?)<\/a:t>/g)].map((m) => decode(m[1])).join("").trim()).filter(Boolean).join("\n");
+  const out: Section[] = [];
+  for (const name of slides) {
+    const n = slideNo(name);
+    let text = runs(await zip.file(name)!.async("string"));
+    // Speaker notes are linked from the slide's relationships file, not by number.
+    const rels = await zip.file(`ppt/slides/_rels/slide${n}.xml.rels`)?.async("string");
+    const target = rels && /Target="\.\.\/notesSlides\/(notesSlide\d+\.xml)"/.exec(rels)?.[1];
+    const notes = target ? zip.file(`ppt/notesSlides/${target}`) : null;
+    if (notes) {
+      const t = runs(await notes.async("string")).replace(/^\d+$/gm, "").trim();
+      if (t) text = `${text}\n\nNotes:\n${t}`.trim();
+    }
+    if (text.trim()) out.push({ title: `Slide ${n}`, location: `Slide ${n}`, text: text.trim() });
+  }
+  if (!out.length) throw new Error("No text found in the slides");
+  return out;
+}
+
 /** Minimal HTML → markdown-ish text: headings kept as "#", boilerplate removed, tables flattened. */
 export function htmlToMarkdown(html: string): string {
   let h = html
