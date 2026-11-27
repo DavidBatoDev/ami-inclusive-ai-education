@@ -5,6 +5,23 @@ description: Ami's brand kit and rules. Use whenever someone says "use brand", "
 
 # Ami brand
 
+## v1 clean (Dec 2026): these override anything below that conflicts
+
+The owner asked for a clean, compact, professional dashboard (like getcko-app). In the dashboard, auth and welcome tour:
+
+- **Type:** Geist (UI + headings) and Geist Mono (ids, keys, code only). No Caprasimo, Atkinson, DM Mono or Silkscreen. Body 14px; `text-h1` is 24px.
+- **No textures or dots.** `Surface` ignores `texture`/`intensity`; don't add pattern backgrounds.
+- **Icons:** clean line icons from `Icon.*` (src/brand/icons.ts), 16–18px, inside buttons, rows and nav only.
+- **Illustrations instead of icons** for meaning: `Illustration` / `IlloTile` (src/brand/illustrations.tsx) on page headers (`PageHeader illustration=`), empty states, dialog headers (`Dialog illustration=`) and choices (`OptionCard`).
+- **Mascot:** the flat `AmiMascot` (white body, fine outline, no gradients or blur). The GIFs in public/brand/gifs are retired from the app.
+- **Loading:** `Splash` for app boot; `Loading variant=` / `PageSkeleton` skeletons for content. The "loading = Ami's moment, never a skeleton" rule is retired.
+- **Modals:** `Dialog` (sizes sm/md/lg/xl/drawer, animated, × close, footer). Forms inside use `DialogFooter`. Destructive `Confirm` is red.
+- **Forms are never a plain card of stacked inputs:** use steppers, split layouts with live previews, chips/OptionCards for choices, suggestion chips and counters.
+- **Every create flow is AI-assisted (agents-assist) or template-assisted**, and chains to the next step (provider → agent → knowledge → deployment) via `?new` deep links.
+- **Halos:** `target-halo` is a soft accent ring now; use it only in teaching moments (auth guide, welcome scenes), never on dashboard buttons.
+- **Motion:** `ami-page-in`, `ami-stagger`, `ami-lift`, `ami-expand`, `ami-fade-in` (src/brand/motion.css); everything respects reduced motion.
+- **Compact controls:** buttons md 36px / sm 32px / lg 44px; inputs 36px.
+
 ## Build a screen (do these in order)
 
 1. `<AppShell>` (sidebar nav, desktop browser ~1280 wide, min ~900) → `<PageHeader>` (title ≤ 6 words, one primary action). Widget work lives in `widget/src/` instead (shadow root, no Tailwind).
