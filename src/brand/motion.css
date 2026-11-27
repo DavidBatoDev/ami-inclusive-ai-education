@@ -1,0 +1,240 @@
+/*
+ * Ami v1 (clean) motion + loading layer.
+ * Calm UI motion: 140–360ms, ease-out, small distances. Everything collapses under reduced motion
+ * (index.css clamps durations to 1ms).
+ */
+
+/* ---------- Textures retired (v1): the product is flat. ---------- */
+.surface {
+  background-image: none !important;
+}
+.surface--plain {
+  --sf-ground-light: transparent;
+  --sf-ground-dark: transparent;
+}
+[class*="ami-tex-"] {
+  background-image: none !important;
+}
+
+/* ---------- Page and content entrances ---------- */
+@keyframes ami-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.ami-page-in {
+  animation: ami-page-in 320ms var(--ami-ease-out) both;
+}
+
+@keyframes ami-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.ami-fade-in {
+  animation: ami-fade-in 220ms var(--ami-ease-out) both;
+}
+
+/* Children rise in one after another (lists, card grids). Up to 12 steps, then together. */
+.ami-stagger > * {
+  animation: ami-page-in 360ms var(--ami-ease-out) both;
+}
+.ami-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.ami-stagger > *:nth-child(2) { animation-delay: 40ms; }
+.ami-stagger > *:nth-child(3) { animation-delay: 80ms; }
+.ami-stagger > *:nth-child(4) { animation-delay: 120ms; }
+.ami-stagger > *:nth-child(5) { animation-delay: 160ms; }
+.ami-stagger > *:nth-child(6) { animation-delay: 200ms; }
+.ami-stagger > *:nth-child(7) { animation-delay: 240ms; }
+.ami-stagger > *:nth-child(8) { animation-delay: 280ms; }
+.ami-stagger > *:nth-child(9) { animation-delay: 300ms; }
+.ami-stagger > *:nth-child(10) { animation-delay: 320ms; }
+.ami-stagger > *:nth-child(11) { animation-delay: 340ms; }
+.ami-stagger > *:nth-child(n + 12) { animation-delay: 360ms; }
+
+/* Interactive cards: a quiet lift on hover. */
+.ami-lift {
+  transition:
+    transform 220ms var(--ami-ease-out),
+    box-shadow 220ms var(--ami-ease-out),
+    border-color 220ms var(--ami-ease-out),
+    background-color 220ms var(--ami-ease-out);
+}
+.ami-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--ami-shadow-2);
+  border-color: var(--ami-border-strong);
+}
+.ami-lift:active {
+  transform: translateY(0);
+}
+
+/* ---------- Dialog (native <dialog>) ---------- */
+@keyframes ami-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes ami-dialog-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+}
+@keyframes ami-scrim-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+dialog.ami-dialog[open] {
+  animation: ami-dialog-in 260ms var(--ami-ease-out) both;
+}
+dialog.ami-dialog[open]::backdrop {
+  background: rgb(15 16 21 / 0.45);
+  animation: ami-scrim-in 220ms var(--ami-ease-out) both;
+}
+dialog.ami-dialog.ami-closing {
+  animation: ami-dialog-out 160ms var(--ami-ease-in-out) both;
+}
+dialog.ami-dialog.ami-closing::backdrop {
+  animation: ami-scrim-in 160ms var(--ami-ease-in-out) reverse both;
+}
+
+/* Drawer variant: slides in from the right edge, full height. */
+@keyframes ami-drawer-in {
+  from {
+    transform: translateX(32px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+dialog.ami-dialog.ami-drawer[open] {
+  animation: ami-drawer-in 300ms var(--ami-ease-out) both;
+}
+dialog.ami-dialog.ami-drawer.ami-closing {
+  animation: ami-drawer-in 180ms var(--ami-ease-in-out) reverse both;
+}
+
+/* ---------- Skeleton loading ---------- */
+@keyframes ami-shimmer {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+.ami-bone {
+  display: block;
+  border-radius: 6px;
+  background-color: var(--ami-surface-2);
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--ami-border) 70%, transparent) 50%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: ami-shimmer 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ami-bone {
+    animation: none;
+    background-image: none;
+  }
+}
+
+/* ---------- App splash (boot) ---------- */
+@keyframes ami-splash-bar {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+.ami-splash-bar {
+  animation: ami-splash-bar 1.1s var(--ami-ease-in-out) infinite;
+}
+@keyframes ami-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+.ami-float {
+  animation: ami-float 2.4s ease-in-out infinite;
+}
+
+/* Small spinner for inline busy states (buttons). */
+@keyframes ami-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.ami-spin {
+  animation: ami-spin 700ms linear infinite;
+}
+
+/* Toast */
+@keyframes ami-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.ami-toast-in {
+  animation: ami-toast-in 280ms var(--ami-ease-out) both;
+}
+
+/* Collapsible content (details/disclosures) */
+@keyframes ami-expand {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.ami-expand {
+  animation: ami-expand 220ms var(--ami-ease-out) both;
+}
+
+/* Thin scrollbars in panes */
+.ami-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ami-border-strong) transparent;
+}
