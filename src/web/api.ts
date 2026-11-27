@@ -16,6 +16,25 @@ export interface ProviderConnection {
   discovered_models: string[]; catalog_checked_at: string | null; created_at: string; revoked_at: string | null;
 }
 export interface ModelInfo { id: string; capabilities: string[] }
+
+/** The default everywhere a model is picked: OpenAI GPT-6 Luna (API id `gpt-6-luna`). */
+export const DEFAULT_PROVIDER: Provider = "openai";
+export const DEFAULT_MODEL = "gpt-6-luna";
+export const DEFAULT_MODEL_LABEL = "GPT-6 Luna";
+
+/**
+ * Choose the preselected model from what a connection offers: GPT-6 Luna (or its dated snapshot)
+ * when available, otherwise the first id. Returns "" for an empty list.
+ */
+export function pickDefaultModel(ids: readonly string[]): string {
+  return ids.find((id) => id === DEFAULT_MODEL) ?? ids.find((id) => id.startsWith(`${DEFAULT_MODEL}-`)) ?? ids[0] ?? "";
+}
+
+/** Put the default model first so lists and pickers lead with it. */
+export function sortDefaultFirst<T extends { id: string }>(models: readonly T[]): T[] {
+  const rank = (id: string) => (id === DEFAULT_MODEL ? 0 : id.startsWith(`${DEFAULT_MODEL}-`) ? 1 : 2);
+  return [...models].sort((a, b) => rank(a.id) - rank(b.id));
+}
 export interface ModelRoute { connection_id: string; model: string; parameters?: { temperature?: number; max_output_tokens?: number }; fallbacks?: { connection_id: string; model: string }[] }
 export interface Agent {
   id: string; org_id: string; name: string; description: string; instructions: string; communication_style: string;
@@ -139,12 +158,14 @@ export const createBase = async (org: string, name: string, description: string)
 export async function deleteBase(org: string, id: string) {
   const sources = await listSources(id);
   for (const s of sources) await fn("knowledge", { action: "delete_source", org_id: org, source_id: s.id });
-  must(await db().from("knowledge_bases").delete().eq("id", id));
+  // DELETE /rest/v1/knowledge_bases; agent bindings cascade. RLS hides a refusal, so check a row went.
+  const gone = must(await db().from("knowledge_bases").delete().eq("org_id", org).eq("id", id).select("id")) as { id: string }[];
+  if (!gone.length) throw new Error("Only workspace owners and admins can delete knowledge bases.");
 }
 export const listSources = async (base: string) =>
-  must(await db().from("knowledge_sources").select("*, versions:knowledge_versions(*)").eq("base_id", base).order("created_at")) as KnowledgeSource[];
+  must(await db().from("knowledge_sources").select("*, versions:knowledge_versions!knowledge_versions_org_id_source_id_fkey(*)").eq("base_id", base).order("created_at")) as KnowledgeSource[];
 export const getSource = async (id: string) =>
-  must(await db().from("knowledge_sources").select("*, versions:knowledge_versions(*)").eq("id", id).single()) as KnowledgeSource;
+  must(await db().from("knowledge_sources").select("*, versions:knowledge_versions!knowledge_versions_org_id_source_id_fkey(*)").eq("id", id).single()) as KnowledgeSource;
 export interface SourceInput { kind: SourceKind; title: string; category?: Category | null; application?: string; page_url?: string; text?: string; url?: string; max_pages?: number; file?: File }
 /** Add a source; files upload to Storage, then ingestion starts. Same call shape for a new version. */
 export async function addSource(org: string, base: string, input: SourceInput, existingSourceId?: string) {
@@ -170,6 +191,25 @@ export async function downloadVersion(path: string) {
   const { data, error } = await db().storage.from("knowledge").createSignedUrl(path, 60);
   if (error) throw new Error(error.message);
   return data.signedUrl;
+}
+/** A version's extracted text: passages in order under "## <location>" headers (capped at 200,000 characters). */
+export const viewVersion = (org: string, versionId: string) =>
+  fn<{ text: string; chunk_count: number; truncated: boolean }>("knowledge", { action: "view", org_id: org, version_id: versionId });
+export const updateBase = async (id: string, name: string, description: string) =>
+  must(await db().from("knowledge_bases").update({ name, description }).eq("id", id).select().single()) as KnowledgeBase;
+/** Number of sources per base, for pickers. */
+export async function baseSourceCounts(org: string): Promise<Record<string, number>> {
+  const rows = must(await db().from("knowledge_sources").select("base_id").eq("org_id", org)) as { base_id: string }[];
+  const out: Record<string, number> = {};
+  for (const r of rows) out[r.base_id] = (out[r.base_id] ?? 0) + 1;
+  return out;
+}
+/** Agent → bound base ids, for the whole workspace. */
+export async function bindingsByAgent(org: string): Promise<Record<string, string[]>> {
+  const rows = must(await db().from("agent_knowledge_bindings").select("agent_id, base_id").eq("org_id", org)) as { agent_id: string; base_id: string }[];
+  const out: Record<string, string[]> = {};
+  for (const r of rows) (out[r.agent_id] ??= []).push(r.base_id);
+  return out;
 }
 export const searchKnowledge = (org: string, agent_id: string, query: string, filters: { category?: Category | null; application?: string; page_url?: string } = {}) =>
   fn<{ citations: Citation[] }>("knowledge", { action: "search", org_id: org, agent_id, query, ...filters });
