@@ -13,7 +13,7 @@ Ami runs on **Supabase**: Postgres with row-level security, Auth, Storage, Vault
 1. **Sign up and create a workspace.** Email + password (Supabase Auth), a six-slide welcome tour, then name the workspace. Workspaces have owners, admins and members (members are read-only).
 2. **Connect a model provider.** Paste an OpenAI or Anthropic API key. It is checked with the provider, stored in Supabase Vault and only ever read by Edge Functions.
 3. **Design an agent.** In the agent studio an AI drafts the name, description, instructions, communication style, allowed website actions and approval mode from a plain-language description; you edit and save. Pick its planning model and session limits.
-4. **Add knowledge.** Upload documents (PDF, DOCX, Markdown, text), crawl a help site, or write text. Each source keeps immutable versions; a version is read, split into passages and embedded. Publish a version to make it visible to website visitors. Test retrieval from the dashboard.
+4. **Add knowledge (optional).** Upload several documents at once (PDF, DOCX, PPTX, Markdown, text; up to 25 MB each, three uploading at a time), crawl a help site, or write text. Each source keeps immutable versions; a version is read, split into passages and embedded, and its extracted text can be viewed. Publish a version to make it visible to website visitors. Attach up to five knowledge bases to an agent in the agent studio, or drop files there to create the agent's own base. Without knowledge, Ami answers from its instructions and the website it is installed on.
 5. **Install on your website.** Create a deployment with the allowed origins and paste the snippet before `</body>`:
    ```html
    <script src="https://<your-ami-dashboard>/widget/ami.js"
