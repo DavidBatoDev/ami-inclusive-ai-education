@@ -1,5 +1,5 @@
-// Model providers. Business API keys only:
-// keys go to the `providers` Edge Function and are never read back; the table exposes a hint.
+// Model providers. Two ways to pay: the business's own API key (stored in Vault via the `providers`
+// Edge Function, never read back; the table exposes a hint) or Ami credits (Ami's key, metered per workspace).
 import { useState, type FormEvent } from "react";
 import { Icon } from "../../brand/icons";
 import {
@@ -9,6 +9,7 @@ import {
   ErrorNotice,
   Notice,
   PageHeader,
+  SegmentedControl,
   Panel,
   Select,
   StatusChip,
@@ -20,17 +21,20 @@ import {
 } from "../../components/ui";
 import {
   createConnection,
+  fundingLabel,
+  getCredits,
   connectionModels,
   listConnections,
   revokeConnection,
   testConnection,
   updateConnection,
+  type Funding,
   type ModelInfo,
   type Provider,
   type ProviderConnection,
 } from "../api";
 import { useApp } from "../app";
-import { Confirm, Loading, useAsync } from "../ui";
+import { Confirm, Loading, fmtUsd, useAsync } from "../ui";
 import { PROVIDER_NAME } from "./agent-studio";
 
 type Editor = { mode: "create" } | { mode: "update"; connection: ProviderConnection } | null;
@@ -42,6 +46,8 @@ export function ProvidersScreen() {
   const [provider, setProvider] = useState<Provider>("openai");
   const [label, setLabel] = useState("");
   const [apiKey, setApiKey] = useState("");
+  const [funding, setFunding] = useState<Funding>("byok");
+  const { data: credits } = useAsync(() => getCredits(org.id), [org.id]);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState("");
@@ -55,7 +61,10 @@ export function ProvidersScreen() {
     setFormError("");
     setApiKey("");
     setLabel(next?.mode === "update" ? next.connection.label : "");
-    if (next?.mode === "create") setProvider("openai");
+    if (next?.mode === "create") {
+      setProvider("openai");
+      setFunding("byok");
+    }
     setEditor(next);
   };
   const closeEditor = () => {
@@ -74,7 +83,7 @@ export function ProvidersScreen() {
       const item =
         editor.mode === "update"
           ? await updateConnection(org.id, editor.connection.id, label.trim(), credential || undefined)
-          : await createConnection(org.id, provider, label.trim(), credential);
+          : await createConnection(org.id, provider, label.trim(), funding, funding === "byok" ? credential : undefined);
       setData((cur) => {
         const list = cur ?? [];
         return list.some((c) => c.id === item.id) ? list.map((c) => (c.id === item.id ? item : c)) : [...list, item];
@@ -121,6 +130,7 @@ export function ProvidersScreen() {
   }
 
   const updating = editor?.mode === "update" ? editor.connection : null;
+  const platform = updating ? updating.funding_source === "platform" : funding === "platform";
 
   return (
     <>
@@ -175,7 +185,7 @@ export function ProvidersScreen() {
                         <div className="flex flex-wrap items-center gap-1.5">
                           {revoked ? <Tag>Revoked</Tag> : <StatusChip status="ready">Active</StatusChip>}
                           <Tag>{PROVIDER_NAME[c.provider]}</Tag>
-                          <Tag>{c.funding_source === "byok" ? "Business API key" : "Ami-funded"}</Tag>
+                          <Tag>{fundingLabel(c.funding_source)}</Tag>
                           {c.key_hint && <Tag className="font-mono nums">{c.key_hint}</Tag>}
                         </div>
                       </div>
@@ -299,7 +309,33 @@ export function ProvidersScreen() {
               ]}
             />
           )}
+          {!updating && (
+            <fieldset className="flex flex-col gap-1.5">
+              <legend className="mb-1.5 text-label font-medium text-text">Pay with</legend>
+              <SegmentedControl
+                label="Pay with"
+                block
+                value={funding}
+                onChange={setFunding}
+                options={[
+                  { value: "byok", label: "Your API key" },
+                  { value: "platform", label: "Ami credits" },
+                ]}
+              />
+            </fieldset>
+          )}
           <TextField label="Connection name" required maxLength={100} value={label} onChange={(e) => setLabel(e.target.value)} />
+          {platform ? (
+            <Notice tone="info" title="Uses Ami's key. Calls are charged to this workspace's Ami credits.">
+              {credits ? (
+                <>
+                  Available: <span className="nums">{fmtUsd(credits.available)}</span>
+                </>
+              ) : (
+                "Checking balance…"
+              )}
+            </Notice>
+          ) : (
           <TextField
             label={updating ? "Replacement API key" : "API key"}
             type="password"
@@ -310,12 +346,13 @@ export function ProvidersScreen() {
             value={apiKey}
             onChange={(e) => setApiKey(e.target.value)}
           />
+          )}
           {formError && <ErrorNotice title="The connection wasn't saved.">{formError}</ErrorNotice>}
           <div className="mt-2 flex flex-wrap items-center justify-end gap-3">
             <Button variant="ghost" disabled={saving} onClick={closeEditor}>
               Cancel
             </Button>
-            <Button type="submit" disabled={saving || !label.trim() || (!updating && !apiKey.trim())}>
+            <Button type="submit" disabled={saving || !label.trim() || (!updating && !platform && !apiKey.trim())}>
               {saving ? "Saving…" : "Save connection"}
             </Button>
           </div>

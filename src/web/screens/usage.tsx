@@ -1,9 +1,8 @@
-// Usage: a record of every model call your agents made, on the business's own provider keys.
-// No trial budget in this build, so no
-// "Available trial budget" or "Reserved".
+// Usage: a record of every model call your agents made, on the business's own provider keys or on
+// Ami credits, plus the workspace's Ami credit balance (available, reserved for calls in flight, spent).
 import { Icon } from "../../brand/icons";
 import { Button, EmptyState, ErrorNotice, Notice, PageHeader, Panel } from "../../components/ui";
-import { listUsage, type UsageRecord } from "../api";
+import { fundingLabel, getCredits, listUsage, type UsageRecord } from "../api";
 import { useApp } from "../app";
 import { Loading, fmtDate, fmtNumber, fmtUsd, useAsync } from "../ui";
 import { Section, TABLE, humanize } from "./knowledge-shared";
@@ -34,6 +33,7 @@ function totals(rows: UsageRecord[]) {
 export function UsageScreen() {
   const { org } = useApp();
   const usage = useAsync(() => listUsage(org.id), [org.id]);
+  const credits = useAsync(() => getCredits(org.id), [org.id]);
   const rows = usage.data ?? [];
   const t = totals(rows);
   const priced = rows.some((r) => r.cost_micro_usd > 0);
@@ -43,7 +43,10 @@ export function UsageScreen() {
       title="Usage"
       hint="What your agents used, call by call."
       action={
-        <Button variant="secondary" icon={Icon.retry} disabled={usage.loading} onClick={() => void usage.reload()}>
+        <Button variant="secondary" icon={Icon.retry} disabled={usage.loading} onClick={() => {
+            void usage.reload();
+            void credits.reload();
+          }}>
           {usage.loading && usage.data ? "Refreshing…" : "Refresh usage"}
         </Button>
       }
@@ -74,7 +77,7 @@ export function UsageScreen() {
             ? <Metric label="Estimated cost" value={fmtUsd(t.cost)} caption="Estimated from model prices" />
             : <Metric label="Estimated cost" value="Not priced" caption="Costs appear when model prices are configured." />}
         </dl>
-        <Notice>Calls run on your own provider keys. Each provider bills you directly.</Notice>
+        <Notice>Calls on your own key are billed by your provider. Calls on Ami credits are charged to this workspace's credits.</Notice>
         <Panel title="Recent model activity" padding="md">
           <div className={TABLE.wrap}>
             <table className={TABLE.table}>
@@ -83,6 +86,7 @@ export function UsageScreen() {
                   <th className={TABLE.th}>Date</th>
                   <th className={TABLE.th}>Provider / model</th>
                   <th className={TABLE.th}>Operation</th>
+                  <th className={TABLE.th}>Funding</th>
                   <th className={`${TABLE.th} text-right`}>Tokens</th>
                   <th className={`${TABLE.th} text-right`}>Cost</th>
                   <th className={TABLE.th}>Status</th>
@@ -97,6 +101,7 @@ export function UsageScreen() {
                       <p className="break-all font-mono text-caption text-text-3">{r.model || humanize(r.operation)}</p>
                     </td>
                     <td className={`${TABLE.td} first-letter:uppercase`}>{humanize(r.operation)}</td>
+                    <td className={`${TABLE.td} whitespace-nowrap`}>{fundingLabel(r.funding_source)}</td>
                     <td className={`${TABLE.td} ${TABLE.num}`}>
                       <p>{fmtNumber(r.input_tokens)} in · {fmtNumber(r.output_tokens)} out</p>
                       <p className="text-caption text-text-3">{fmtNumber(r.cache_read_tokens)} read · {fmtNumber(r.cache_write_tokens)} write</p>
@@ -122,9 +127,23 @@ export function UsageScreen() {
     );
   }
 
+  const c = credits.data;
+  const creditPanel = c && (
+    <Section aria-label="Ami credits">
+      <Panel title="Ami credits" padding="md">
+        <dl className="grid grid-cols-3 gap-4">
+          <Metric label="Available" value={fmtUsd(c.available)} caption={c.granted === 0 ? "No Ami credits granted yet" : undefined} />
+          <Metric label="Reserved" value={fmtUsd(c.reserved)} caption="Held for calls in progress" />
+          <Metric label="Spent" value={fmtUsd(c.spent)} />
+        </dl>
+      </Panel>
+    </Section>
+  );
+
   return (
     <>
       {header}
+      {creditPanel}
       {body}
     </>
   );

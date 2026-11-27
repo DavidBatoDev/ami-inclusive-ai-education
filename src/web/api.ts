@@ -104,8 +104,9 @@ export const renameOrganization = async (id: string, name: string) => must(await
 const PC_COLS = "id, org_id, provider, funding_source, label, key_hint, discovered_models, catalog_checked_at, created_at, revoked_at";
 export const listConnections = async (org: string) =>
   must(await db().from("provider_connections").select(PC_COLS).eq("org_id", org).order("created_at")) as ProviderConnection[];
-export const createConnection = (org: string, provider: Provider, label: string, api_key: string) =>
-  fn<ProviderConnection>("providers", { action: "create", org_id: org, provider, label, api_key });
+export type Funding = "byok" | "platform";
+export const createConnection = (org: string, provider: Provider, label: string, funding: Funding = "byok", api_key?: string) =>
+  fn<ProviderConnection>("providers", { action: "create", org_id: org, provider, label, funding_source: funding, ...(funding === "byok" ? { api_key } : {}) });
 export const updateConnection = (org: string, id: string, label: string, api_key?: string) =>
   fn<ProviderConnection>("providers", { action: "update", org_id: org, connection_id: id, label, ...(api_key ? { api_key } : {}) });
 export const revokeConnection = (org: string, id: string) => fn("providers", { action: "revoke", org_id: org, connection_id: id });
@@ -201,6 +202,20 @@ export async function getExecution(id: string) {
 // ---- usage ------------------------------------------------------------------------------------------
 export const listUsage = async (org: string) =>
   must(await db().from("usage_records").select("*").eq("org_id", org).order("created_at", { ascending: false }).limit(100)) as UsageRecord[];
+
+// ---- Ami credits (micro-USD) -------------------------------------------------------------------------
+export interface Credits { granted: number; spent: number; reserved: number; available: number }
+export interface CreditGrant { id: string; org_id: string; amount_micro_usd: number; reason: string; created_at: string }
+export async function getCredits(org: string): Promise<Credits> {
+  const row = must(await db().from("usage_budgets").select("granted_micro_usd, spent_micro_usd, reserved_micro_usd").eq("org_id", org).maybeSingle()) as
+    { granted_micro_usd: number; spent_micro_usd: number; reserved_micro_usd: number } | null;
+  const granted = Number(row?.granted_micro_usd ?? 0), spent = Number(row?.spent_micro_usd ?? 0), reserved = Number(row?.reserved_micro_usd ?? 0);
+  return { granted, spent, reserved, available: Math.max(granted - spent - reserved, 0) };
+}
+export const listCreditGrants = async (org: string) =>
+  must(await db().from("credit_grants").select("*").eq("org_id", org).order("created_at", { ascending: false })) as CreditGrant[];
+/** How a connection is paid for, in product words. */
+export const fundingLabel = (f: string) => (f === "platform" ? "Ami credits" : "Your key");
 
 /** The script tag a business pastes before </body>. */
 export const installSnippet = (publicId: string) =>

@@ -23,6 +23,8 @@ import {
   assistAgent,
   connectionModels,
   createAgent,
+  fundingLabel,
+  getCredits,
   updateAgent,
   type Agent,
   type AgentDraft,
@@ -113,12 +115,15 @@ function RouteFields({
   onChange,
   connections,
   catalogs,
+  creditsAvailable,
 }: {
   task: Responsibility;
   value: ModelRoute;
   onChange: (route: ModelRoute) => void;
   connections: ProviderConnection[];
   catalogs: Record<string, ModelInfo[]>;
+  /** Ami credits left in this workspace (micro-USD); undefined while loading. */
+  creditsAvailable?: number;
 }) {
   const models = catalogs[value.connection_id] ?? [];
   const current = connections.find((c) => c.id === value.connection_id);
@@ -127,7 +132,7 @@ function RouteFields({
     { value: "", label: "Choose a connection" },
     ...connections
       .filter((c) => !c.revoked_at || c.id === value.connection_id)
-      .map((c) => ({ value: c.id, label: `${c.label} · ${PROVIDER_NAME[c.provider]}${c.revoked_at ? " · revoked" : ""}`, disabled: !!c.revoked_at })),
+      .map((c) => ({ value: c.id, label: `${c.label} · ${PROVIDER_NAME[c.provider]} · ${fundingLabel(c.funding_source)}${c.revoked_at ? " · revoked" : ""}`, disabled: !!c.revoked_at })),
   ];
   if (value.connection_id && !current) connectionOptions.push({ value: value.connection_id, label: "Unknown connection", disabled: true });
   const modelOptions = [
@@ -161,6 +166,9 @@ function RouteFields({
       </div>
       {value.model && (
         <p className="text-caption text-text-3">{caps ? capText(caps) : "Reload the model catalogs to see this model's capabilities."}</p>
+      )}
+      {current?.funding_source === "platform" && !current.revoked_at && creditsAvailable === 0 && (
+        <Notice title="This workspace has no Ami credits yet." />
       )}
       {current?.revoked_at && (
         <p className="text-caption text-danger">This connection was revoked. Choose another one before saving.</p>
@@ -234,6 +242,14 @@ export function AgentStudio({ orgId, initial, connections, onSaved, onClose, onN
   const [message, setMessage] = useState("");
   const [thinking, setThinking] = useState(false);
   const [drafter, setDrafter] = useState("");
+  const [creditsAvailable, setCreditsAvailable] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    getCredits(orgId).then((c) => live && setCreditsAvailable(c.available), () => undefined);
+    return () => {
+      live = false;
+    };
+  }, [orgId]);
   const toast = useToast();
   const active = useMemo(() => connections.filter((c) => !c.revoked_at), [connections]);
 
@@ -284,7 +300,7 @@ export function AgentStudio({ orgId, initial, connections, onSaved, onClose, onN
           key: `${c.id}::${m.id}`,
           connectionId: c.id,
           model: m.id,
-          label: `${m.id} · ${c.label}`,
+          label: `${m.id} · ${c.label} · ${fundingLabel(c.funding_source)}`,
         })),
       ),
     [active, catalogs],
@@ -696,6 +712,7 @@ export function AgentStudio({ orgId, initial, connections, onSaved, onClose, onN
                               setRoute(task, task === "planning" && !r.connection_id ? undefined : { ...r, fallbacks: route?.fallbacks ?? [] })
                             }
                             connections={connections}
+                            creditsAvailable={creditsAvailable}
                             catalogs={catalogs}
                           />
                         )}
