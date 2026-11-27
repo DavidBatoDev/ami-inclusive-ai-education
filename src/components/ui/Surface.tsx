@@ -9,15 +9,16 @@ export interface SurfaceProps extends HTMLAttributes<HTMLElement> {
   texture?: SurfaceTexture | "none";
   /** subtle | standard (default) | bold. Text and text-2 pass 4.5:1 at every level. */
   intensity?: TextureIntensity;
-  /** Ground: canvas (default), paper, green (ami-wash / ami-night), ink (dark island in both themes). */
-  tone?: SurfaceTone;
+  /** Ground: plain (default, transparent), canvas, paper, green (accent wash), ink (dark island in both themes). */
+  tone?: SurfaceTone | "plain";
   /** Follow the app theme (default) or force a variant (video frames, marketing, plates). */
   mode?: "auto" | "light" | "dark";
   ref?: Ref<HTMLElement>;
 }
 
 /**
- * A textured section. The texture follows <html data-theme> / prefers-color-scheme via the generated
+ * A section. v1 (clean): textures are retired, so `texture` and `intensity` are accepted but ignored;
+ * the section is a flat ground (transparent by default). The texture follows <html data-theme> / prefers-color-scheme via the generated
  * classes in src/brand/surfaces.css; tone="ink" or mode="dark" re-scopes the semantic tokens, so
  * text-text, bg-surface and border-border inside read as the dark theme.
  * Put body copy longer than two lines, captions and controls on a content card (bg-surface + border).
@@ -26,9 +27,9 @@ export interface SurfaceProps extends HTMLAttributes<HTMLElement> {
  */
 export function Surface({
   as: Tag = "section",
-  texture = "footprints",
-  intensity = "standard",
-  tone = "canvas",
+  texture: _texture,
+  intensity: _intensity,
+  tone = "plain",
   mode = "auto",
   className,
   children,
@@ -39,11 +40,8 @@ export function Surface({
     <Tag
       ref={ref as Ref<HTMLElement & HTMLDivElement>}
       {...rest}
-      data-texture={texture}
       className={cn(
         "surface",
-        texture !== "none" && `surface-${texture}`,
-        `surface--${intensity}`,
         `surface--${tone}`,
         mode !== "auto" && `surface--${mode}`,
         className,
