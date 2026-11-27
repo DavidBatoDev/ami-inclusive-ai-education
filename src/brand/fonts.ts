@@ -2,10 +2,10 @@
 // This module is the JS side: family names for canvas/GSAP/video code, and a readiness helper.
 
 export const FONT_FAMILIES = {
-  display: "Caprasimo",
-  ui: "Atkinson Hyperlegible Next",
-  mono: "DM Mono",
-  pixel: "Silkscreen",
+  display: "Geist Variable",
+  ui: "Geist Variable",
+  mono: "Geist Mono Variable",
+  pixel: "Geist Mono Variable",
 } as const;
 
 export type FontRole = keyof typeof FONT_FAMILIES;

@@ -4,18 +4,13 @@
  * Fonts are bundled offline from fontsource. Never load fonts from a CDN.
  */
 @import "tailwindcss";
-@import "@fontsource/caprasimo/400.css";
-@import "@fontsource/atkinson-hyperlegible-next/400.css";
-@import "@fontsource/atkinson-hyperlegible-next/500.css";
-@import "@fontsource/atkinson-hyperlegible-next/700.css";
-@import "@fontsource/dm-mono/400.css";
-@import "@fontsource/dm-mono/500.css";
-@import "@fontsource/silkscreen/400.css";
-@import "@fontsource/silkscreen/700.css";
+@import "@fontsource-variable/geist/wght.css";
+@import "@fontsource-variable/geist-mono/wght.css";
 @import "./tokens.css";
 @import "./theme.css";
 @import "./surfaces.css";
 @import "./icons.css";
+@import "./motion.css";
 
 @layer base {
   html {
@@ -31,8 +26,9 @@
     background: var(--ami-bg);
     color: var(--ami-text);
     font-family: var(--ami-font-ui);
-    font-size: 16px;
-    line-height: 24px;
+    font-size: 14px;
+    line-height: 22px;
+    font-feature-settings: "ss01", "cv11";
     font-synthesis: none;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;

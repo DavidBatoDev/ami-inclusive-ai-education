@@ -79,7 +79,7 @@
   --color-mist: var(--ami-mist);
 
   /* Fonts: font-display, font-sans (default UI), font-mono, font-pixel */
-  --font-display: var(--ami-font-ui); /* Riso: headings are bold Atkinson; Caprasimo is font-brand only */
+  --font-display: var(--ami-font-display);
   --font-brand: var(--ami-font-display); /* wordmark, QR poster, one hero moment */
   --font-sans: var(--ami-font-ui);
   --font-mono: var(--ami-font-mono);
@@ -87,45 +87,47 @@
 
   /* Type scale: text-hero, text-display, text-h1, text-h2, text-body,
      text-title, text-row, text-label, text-eyebrow, text-caption, text-keys, text-pixel */
-  --text-hero: 84px;
-  --text-hero--line-height: 82px;
-  --text-hero--letter-spacing: -0.035em;
-  --text-hero--font-weight: 800;
-  --text-display: 64px;
-  --text-display--line-height: 64px;
+  --text-hero: 64px;
+  --text-hero--line-height: 66px;
+  --text-hero--letter-spacing: -0.04em;
+  --text-hero--font-weight: 700;
+  --text-display: 44px;
+  --text-display--line-height: 48px;
   --text-display--letter-spacing: -0.035em;
-  --text-display--font-weight: 800;
-  --text-h1: 36px;
-  --text-h1--line-height: 40px;
-  --text-h1--letter-spacing: -0.02em;
-  --text-h1--font-weight: 700;
-  --text-h2: 24px;
-  --text-h2--line-height: 30px;
-  --text-h2--font-weight: 700;
-  --text-body: 16px;
-  --text-body--line-height: 24px;
-  --text-answer: 16px;
-  --text-answer--line-height: 1.55;
-  --text-title: 20px; /* card titles (pair with font-display) */
-  --text-title--line-height: 26px;
-  --text-title--font-weight: 700;
-  --text-row: 15px; /* list-row names, inline error titles */
+  --text-display--font-weight: 700;
+  --text-h1: 24px;
+  --text-h1--line-height: 32px;
+  --text-h1--letter-spacing: -0.025em;
+  --text-h1--font-weight: 600;
+  --text-h2: 17px;
+  --text-h2--line-height: 24px;
+  --text-h2--letter-spacing: -0.015em;
+  --text-h2--font-weight: 600;
+  --text-body: 14px;
+  --text-body--line-height: 22px;
+  --text-answer: 14px;
+  --text-answer--line-height: 1.6;
+  --text-title: 15px; /* card titles */
+  --text-title--line-height: 22px;
+  --text-title--letter-spacing: -0.01em;
+  --text-title--font-weight: 600;
+  --text-row: 14px; /* list-row names, inline error titles */
   --text-row--line-height: 20px;
-  --text-row--font-weight: 600;
-  --text-label: 14px;
-  --text-label--line-height: 20px;
+  --text-row--font-weight: 550;
+  --text-label: 13px;
+  --text-label--line-height: 18px;
   --text-label--font-weight: 500;
-  --text-eyebrow: 13px;
+  --text-eyebrow: 11px;
   --text-eyebrow--line-height: 16px;
-  --text-eyebrow--letter-spacing: 0.08em;
+  --text-eyebrow--letter-spacing: 0.06em;
   --text-eyebrow--font-weight: 600;
   --text-caption: 12px;
   --text-caption--line-height: 16px;
-  --text-keys: 13px;
+  --text-keys: 12px;
   --text-keys--line-height: 16px;
   --text-keys--font-weight: 500;
-  --text-pixel: 22px;
-  --text-pixel--line-height: 24px;
+  --text-pixel: 18px;
+  --text-pixel--line-height: 22px;
 
   /* Radius: rounded-code, rounded-input, rounded-keycap, rounded-window, rounded-tile,
      rounded-button, rounded-bubble, rounded-panel, rounded-icon, rounded-pill */
@@ -177,12 +179,12 @@
 /* Eyebrow: uppercase section label in text-2. */
 @utility eyebrow {
   font-family: var(--ami-font-ui);
-  font-size: 13px;
+  font-size: 11px;
   line-height: 16px;
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--ami-text-2);
+  color: var(--ami-text-3);
 }
 
 /* Numerals that line up (latency, counts). */

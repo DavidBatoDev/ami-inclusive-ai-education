@@ -17,15 +17,15 @@
 :root {
   /* ---------- 1. Raw palette ---------- */
   --ami-paper: #ffffff;
-  --ami-canvas: #faf7f3;
-  --ami-line: #ebe4da;
-  --ami-line-strong: #cbc2b4;
-  --ami-ink: #101a4a;
-  --ami-ink-2: #3a4270;
-  --ami-ink-3: #5e6488; /* >= 4.5:1 on canvas and paper */
+  --ami-canvas: #f7f7f9;
+  --ami-line: #e8e8ed;
+  --ami-line-strong: #d5d6de;
+  --ami-ink: #14151c;
+  --ami-ink-2: #4b4e5d;
+  --ami-ink-3: #696c7b; /* >= 4.5:1 on canvas and paper */
   --ami-pink: #ff4fa0;
   --ami-pink-deep: #c2186f;
-  --ami-pink-wash: #ffe6f1;
+  --ami-pink-wash: #fff0f6;
   --ami-sun: #ffd93d;
   --ami-blue: #3b4df0; /* Riso blue: UI primary, links, focus ring */
   --ami-tangerine: #ff5f1f; /* mid ground, public pages only; text on it is ink */
@@ -37,23 +37,23 @@
   --ami-alert-wash: #fdecea;
 
   /* Dark-side raw palette (v0.2). Ink family, Riso ink-navy family, never #000. */
-  --ami-night: #0b1038; /* dark ground */
-  --ami-night-1: #131b52; /* raised surface */
-  --ami-night-2: #1b245f; /* wells, hover, secondary panels */
-  --ami-night-line: #2a3470;
-  --ami-night-line-strong: #414c8a;
-  --ami-mist: #f6f4fb; /* primary text on dark */
-  --ami-mist-2: #c3c7e2; /* secondary text on dark */
-  --ami-mist-3: #9399c2; /* captions on dark (>= 4.5:1 on night-2) */
+  --ami-night: #0f1015; /* dark ground */
+  --ami-night-1: #17181f; /* raised surface */
+  --ami-night-2: #1f2029; /* wells, hover, secondary panels */
+  --ami-night-line: #2a2c37;
+  --ami-night-line-strong: #3b3e4c;
+  --ami-mist: #f3f3f6; /* primary text on dark */
+  --ami-mist-2: #b6b8c4; /* secondary text on dark */
+  --ami-mist-3: #8e91a0; /* captions on dark (>= 4.5:1 on night-2) */
   --ami-pink-tint: #ff8cc2; /* pink text on dark surfaces */
-  --ami-pink-night: #3a1847; /* pink wash on dark */
-  --ami-pink-night-2: #5a2468; /* text selection on dark */
+  --ami-pink-night: #351627; /* pink wash on dark */
+  --ami-pink-night-2: #57213f; /* text selection on dark */
   --ami-alert-tint: #ff8f78;
   --ami-alert-night: #3a1b14;
 
   /* Fixed chrome tones from the spec */
-  --ami-ink-raised: #1b2560; /* agent chip inside the session bar */
-  --ami-keycap-dark: #253070; /* keycap inside a primary button */
+  --ami-ink-raised: #23242e; /* agent chip inside the session bar */
+  --ami-keycap-dark: #2d2f3b; /* keycap inside a primary button */
 
   /* Mascot palette (sprite cells only) */
   --ami-sprite-outline: #101a4a;
@@ -65,10 +65,10 @@
   --ami-sprite-mouth: #10163a;
 
   /* ---------- Type ---------- */
-  --ami-font-display: "Caprasimo", Georgia, serif; /* wordmark, poster, one hero moment only */
-  --ami-font-ui: "Atkinson Hyperlegible Next", system-ui, sans-serif;
-  --ami-font-mono: "DM Mono", ui-monospace, monospace;
-  --ami-font-pixel: "Silkscreen", ui-monospace, monospace;
+  --ami-font-display: "Geist Variable", "Geist", system-ui, sans-serif; /* headings and the wordmark */
+  --ami-font-ui: "Geist Variable", "Geist", system-ui, sans-serif;
+  --ami-font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, monospace;
+  --ami-font-pixel: "Geist Mono Variable", ui-monospace, monospace; /* pixel type retired in v1 */
 
   /* ---------- Space (4px base) ---------- */
   --ami-space-1: 4px;
@@ -87,9 +87,9 @@
   --ami-r-keycap: 7px;
   --ami-r-window: 10px; /* macOS; Windows uses 8px */
   --ami-r-tile: 8px; /* icon tile, nav row, swatch */
-  --ami-r-button: 10px;
-  --ami-r-bubble: 18px;
-  --ami-r-panel: 22px;
+  --ami-r-button: 8px;
+  --ami-r-bubble: 14px;
+  --ami-r-panel: 12px;
   --ami-r-icon: 22px; /* app icon tile at 96px */
   --ami-r-pill: 999px;
 
@@ -160,7 +160,7 @@
   --ami-keycap-inverse-bg: var(--ami-keycap-dark); /* keycap inside a primary button */
   --ami-keycap-inverse-text: var(--ami-mist);
 
-  --ami-focus: var(--ami-blue);
+  --ami-focus: var(--ami-pink-deep);
   --ami-focus-wash: var(--ami-pink-wash);
   --ami-selection: var(--ami-pink-wash);
 
@@ -171,10 +171,10 @@
   --ami-keycap-bg: var(--ami-paper);
   --ami-keycap-border: var(--ami-line-strong);
 
-  --ami-shadow-1: 0 1px 2px rgba(16, 26, 74, 0.06), 0 4px 12px rgba(16, 26, 74, 0.06);
-  --ami-shadow-2: 0 2px 4px rgba(16, 26, 74, 0.06), 0 16px 40px rgba(16, 26, 74, 0.12);
+  --ami-shadow-1: 0 1px 2px rgba(20, 21, 28, 0.04), 0 1px 3px rgba(20, 21, 28, 0.05);
+  --ami-shadow-2: 0 4px 8px -4px rgba(20, 21, 28, 0.08), 0 20px 48px -12px rgba(20, 21, 28, 0.22);
   --ami-shadow-keycap: inset 0 -2px 0 var(--ami-line);
-  --ami-halo: 0 0 0 3px var(--ami-sun), 0 0 0 4px var(--ami-ink); /* 1px ink keyline: sun alone is 1.55:1 on paper */
+  --ami-halo: 0 0 0 3px var(--ami-pink-wash), 0 0 0 4px var(--ami-pink); /* soft accent ring */
   --ami-halo-on-dark: 0 0 0 6px #ffffff, 0 0 0 10px var(--ami-sun);
 }
 
@@ -210,7 +210,7 @@
   --ami-chrome-text-2: var(--ami-mist-2);
   --ami-chrome-border: var(--ami-night-line-strong);
 
-  --ami-focus: var(--ami-sun);
+  --ami-focus: var(--ami-pink-tint);
   --ami-focus-wash: var(--ami-pink-night);
   --ami-selection: var(--ami-pink-night-2);
 
@@ -221,10 +221,10 @@
   --ami-keycap-bg: var(--ami-night-2);
   --ami-keycap-border: var(--ami-night-line-strong);
 
-  --ami-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.28);
-  --ami-shadow-2: 0 2px 4px rgba(0, 0, 0, 0.4), 0 16px 40px rgba(0, 0, 0, 0.5);
+  --ami-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 3px rgba(0, 0, 0, 0.2);
+  --ami-shadow-2: 0 4px 8px -4px rgba(0, 0, 0, 0.4), 0 24px 56px -12px rgba(0, 0, 0, 0.6);
   --ami-shadow-keycap: inset 0 -2px 0 var(--ami-night-line);
-  --ami-halo: 0 0 0 3px var(--ami-night), 0 0 0 6px var(--ami-sun);
+  --ami-halo: 0 0 0 3px var(--ami-pink-night), 0 0 0 4px var(--ami-pink-tint);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -258,7 +258,7 @@
     --ami-chrome-text-2: var(--ami-mist-2);
     --ami-chrome-border: var(--ami-night-line-strong);
 
-    --ami-focus: var(--ami-sun);
+    --ami-focus: var(--ami-pink-tint);
     --ami-focus-wash: var(--ami-pink-night);
     --ami-selection: var(--ami-pink-night-2);
 
@@ -269,9 +269,9 @@
     --ami-keycap-bg: var(--ami-night-2);
     --ami-keycap-border: var(--ami-night-line-strong);
 
-    --ami-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.28);
-    --ami-shadow-2: 0 2px 4px rgba(0, 0, 0, 0.4), 0 16px 40px rgba(0, 0, 0, 0.5);
+    --ami-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 3px rgba(0, 0, 0, 0.2);
+    --ami-shadow-2: 0 4px 8px -4px rgba(0, 0, 0, 0.4), 0 24px 56px -12px rgba(0, 0, 0, 0.6);
     --ami-shadow-keycap: inset 0 -2px 0 var(--ami-night-line);
-    --ami-halo: 0 0 0 3px var(--ami-night), 0 0 0 6px var(--ami-sun);
+    --ami-halo: 0 0 0 3px var(--ami-pink-night), 0 0 0 4px var(--ami-pink-tint);
   }
 }
