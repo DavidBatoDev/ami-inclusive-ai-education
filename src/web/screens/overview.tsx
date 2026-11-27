@@ -1,9 +1,22 @@
 // Workspace overview.
 // Readiness follows the deployed agent's own resources; it is configuration, not a live health check.
-import { AmiSprite, MOMENT_POSE } from "../../brand";
 import { ICON_PROPS, Icon } from "../../brand/icons";
-import { AmiDot, Button, ErrorNotice, PageHeader, Panel, StatusChip, Surface, Tag, TargetHalo, cn } from "../../components/ui";
+import { IlloTile, Illustration } from "../../brand/illustrations";
 import {
+  Button,
+  EmptyState,
+  ErrorNotice,
+  PageHeader,
+  PageSkeleton,
+  Panel,
+  Skeleton,
+  StatCard,
+  StatusChip,
+  Tag,
+  cn,
+} from "../../components/ui";
+import {
+  DEFAULT_MODEL_LABEL,
   TERMINAL,
   agentBases,
   listAgents,
@@ -20,7 +33,7 @@ import {
   type ProviderConnection,
 } from "../api";
 import { useApp } from "../app";
-import { Loading, fmtDate, useAsync } from "../ui";
+import { fmtDate, useAsync } from "../ui";
 
 const EXECUTION_STATUS: Record<ExecutionStatus, string> = {
   queued: "Queued",
@@ -109,47 +122,56 @@ export function OverviewScreen() {
     ? [
         {
           id: "provider",
+          illo: "providers" as const,
           title: "Connect a model",
-          description: "Choose the provider that powers your assistant.",
+          description: `Connect OpenAI to use ${DEFAULT_MODEL_LABEL} (recommended), or Anthropic.`,
           href: "/dashboard/providers",
+          create: data.connections === 0,
           done: data.connections > 0,
           detail: `${plural(data.connections, "active connection")}`,
         },
         {
           id: "agent",
+          illo: "agents" as const,
           title: "Give your agent a purpose",
           description: "Set its instructions, planning model and boundaries.",
           href: "/dashboard/agents",
+          create: data.agents === 0,
           done: data.configuredAgents > 0,
           detail: `${plural(data.configuredAgents, "agent")} with a planning model`,
         },
         {
           id: "knowledge",
-          title: data.indexedSources && !data.knowledgeAgents ? "Assign your business knowledge" : "Add your business knowledge",
+          illo: "knowledge" as const,
+          title: data.indexedSources && !data.knowledgeAgents ? "Attach business knowledge (optional)" : "Add business knowledge (optional)",
+          optional: true as boolean,
           description:
             data.indexedSources && !data.knowledgeAgents
-              ? "In Knowledge, assign an indexed base to your agent."
-              : "Import your documents, then assign their base to an agent.",
+              ? "Attach a knowledge base to your agent in its Knowledge step."
+              : "Optional. Without knowledge, Ami answers from its instructions and the website it's installed on.",
           href: "/dashboard/knowledge",
+          create: data.sources === 0,
           done: data.knowledgeAgents > 0,
           detail: `${data.indexedSources} of ${plural(data.sources, "source")} indexed · ${plural(data.knowledgeAgents, "agent")} with knowledge`,
         },
         {
           id: "deployment",
+          illo: "deployments" as const,
           title: "Prepare your website assistant",
-          description: data.visitorReadyAgents
-            ? "Deploy the agent that has published knowledge assigned."
-            : data.publishedSources
-              ? "In Knowledge, assign the published base to the agent you'll deploy."
-              : "In Knowledge, publish a visitor-safe source, then deploy.",
-          href: data.visitorReadyAgents ? "/dashboard/deployments" : "/dashboard/knowledge",
-          done: data.readyDeployments > 0,
-          detail: `${data.readyDeployments} of ${plural(data.deployments, "deployment")} ready with published knowledge`,
+          optional: false as boolean,
+          description: "Put your agent on your website. Published knowledge, if any, is what visitors can be answered from.",
+          href: "/dashboard/deployments",
+          create: data.configuredAgents > 0 && data.deployments === 0,
+          done: data.deployments > 0,
+          detail: `${plural(data.deployments, "deployment")} · ${data.readyDeployments} with published knowledge`,
         },
       ]
     : [];
-  const next = steps.find((s) => !s.done);
-  const completed = steps.filter((s) => s.done).length;
+  // Knowledge is optional: it never blocks "configured" and isn't counted.
+  const required = steps.filter((s) => !s.optional);
+  const next = required.find((s) => !s.done) ?? steps.find((s) => !s.done && s.optional);
+  const completed = required.filter((s) => s.done).length;
+  const allSet = required.every((s) => s.done);
 
   return (
     <>
@@ -169,117 +191,178 @@ export function OverviewScreen() {
           {error}
         </ErrorNotice>
       )}
-      {!data && !error && <Loading label="Checking your workspace…" />}
+      {!data && !error && <OverviewSkeleton />}
 
       {data && (
-        <div className="flex flex-col gap-6">
-          <Surface texture="footprints" intensity="subtle" className="rounded-panel p-6">
-            <Panel
-              aria-labelledby="setup-heading"
-              eyebrow="Get started"
-              title={<span id="setup-heading">Bring your assistant to life</span>}
-              actions={
-                <span className="flex items-center gap-2 text-label text-text-2">
-                  <span className="flex gap-1" aria-hidden="true">
-                    {steps.map((s) => (
-                      <span key={s.id} className={cn("size-2", s.done ? "bg-accent" : "bg-border-strong")} />
-                    ))}
+        <div className="ami-stagger flex flex-col gap-5">
+          <section aria-labelledby="setup-heading" className="overflow-hidden rounded-panel border border-border bg-surface shadow-card">
+            <header className="flex items-center gap-6 border-b border-border bg-surface-2 py-3 pr-3 pl-5">
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <p className="eyebrow">{!allSet ? "Get started" : "All set"}</p>
+                <h2 id="setup-heading" className="text-h2 text-text">
+                  {!allSet ? "Bring your assistant to life" : "Your assistant is configured"}
+                </h2>
+                <p className="text-label text-text-2">
+                  {!allSet ? "One step at a time. You can change your setup anytime." : "Try it on your website before sharing."}
+                </p>
+                <div className="mt-2 flex items-center gap-3">
+                  <div
+                    className="h-1.5 w-48 overflow-hidden rounded-full bg-border"
+                    role="progressbar"
+                    aria-valuemin={0}
+                    aria-valuemax={required.length}
+                    aria-valuenow={completed}
+                    aria-label="Setup progress"
+                  >
+                    <div
+                      className="h-full rounded-full bg-accent transition-[width] duration-700 ease-gc-out"
+                      style={{ width: `${(completed / Math.max(required.length, 1)) * 100}%` }}
+                    />
+                  </div>
+                  <span className="text-caption nums text-text-3">
+                    {completed} of {required.length} done
                   </span>
-                  <span className="font-mono text-keys nums">{completed} of 4 configured</span>
-                </span>
-              }
-            >
-              <ol className="flex flex-col">
-                {steps.map((s, i) => (
+                </div>
+              </div>
+              <Illustration name={!allSet ? "launch" : "success"} size={168} className="-my-2" />
+            </header>
+
+            <ol className="flex flex-col">
+              {steps.map((s) => {
+                const isNext = s === next;
+                return (
                   <li
                     key={s.id}
-                    aria-current={s === next ? "step" : undefined}
-                    className="flex items-start gap-4 border-t border-border py-4 first:border-t-0 first:pt-0"
+                    aria-current={isNext ? "step" : undefined}
+                    className={cn(
+                      "flex items-center gap-4 border-t border-border px-5 py-3.5 transition-colors first:border-t-0",
+                      isNext && "bg-accent-wash/40",
+                    )}
                   >
-                    <span className="flex w-8 shrink-0 justify-center pt-0.5" aria-hidden="true">
-                      {s.done ? (
-                        <Icon.ready {...ICON_PROPS} className="text-accent-text" />
-                      ) : (
-                        <span className="font-mono text-keys nums text-text-3">{`0${i + 1}`}</span>
+                    <span className="relative">
+                      <IlloTile name={s.illo} size={44} className={cn(s.done && "opacity-70")} />
+                      {s.done && (
+                        <span className="absolute -right-1 -bottom-1 grid size-4.5 place-items-center rounded-full border-2 border-surface bg-accent text-paper">
+                          <Icon.check {...ICON_PROPS} size={10} strokeWidth={3} />
+                        </span>
                       )}
                     </span>
-                    <div className="flex min-w-0 flex-1 flex-col gap-1">
-                      <h3 className="flex items-center gap-2 text-row font-semibold text-text">
-                        {s.title}
-                        {s === next && <AmiDot />}
-                        <span className="sr-only">{s.done ? "(done)" : s === next ? "(next)" : ""}</span>
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <h3 className="flex items-center gap-2 text-row text-text">
+                        <span className={cn(s.done && "text-text-2")}>{s.title}</span>
+                        {isNext && (
+                          <span className="rounded-pill bg-accent px-1.5 py-px text-caption font-medium text-paper">Next</span>
+                        )}
+                        <span className="sr-only">{s.done ? "(done)" : isNext ? "(next)" : ""}</span>
                       </h3>
-                      <p className="text-label text-text-2">{s.description}</p>
-                      <p className="font-mono text-caption nums text-text-3">{s.detail}</p>
+                      <p className="truncate text-label text-text-2">{s.description}</p>
+                      <p className="text-caption nums text-text-3">{s.detail}</p>
                     </div>
-                    <Button size="sm" variant={s === next ? "secondary" : "ghost"} aria-label={`${s.done ? "Review" : "Set up"}: ${s.title}`} onClick={() => go(s.href)}>
+                    <Button
+                      size="sm"
+                      variant={isNext ? "primary" : s.done ? "ghost" : "secondary"}
+                      icon={isNext ? Icon.next : undefined}
+                      aria-label={`${s.done ? "Review" : "Set up"}: ${s.title}`}
+                      onClick={() => go(!s.done && s.create ? `${s.href}?new` : s.href)}
+                    >
                       {s.done ? "Review" : "Set up"}
                     </Button>
                   </li>
-                ))}
-              </ol>
-              <div className="mt-2 flex items-end justify-between gap-6 border-t border-border pt-4">
-                <p className="pb-3 text-label text-text-2">
-                  {next ? "One step at a time. You can change your setup anytime." : "Configuration is in place. Try it on your website before sharing."}
-                </p>
-                <div className="flex shrink-0 items-end gap-3">
-                  <AmiSprite
-                    pose={next ? MOMENT_POSE.screenHelp : MOMENT_POSE.ready}
-                    scale={3}
-                    label={next ? "Ami pointing at Continue setup" : "Ami celebrating"}
-                  />
-                  <TargetHalo className="mb-1">
-                    <Button icon={Icon.next} onClick={() => go(next?.href ?? "/dashboard/executions")}>
-                      {next ? "Continue setup" : "View executions"}
-                    </Button>
-                  </TargetHalo>
-                </div>
-              </div>
-            </Panel>
-          </Surface>
+                );
+              })}
+            </ol>
+          </section>
+
+          <div className="grid grid-cols-3 gap-3">
+            <StatCard label="Agents" value={data.agents} hint={`${data.configuredAgents} with a planning model`} />
+            <StatCard label="Knowledge sources" value={data.sources} hint={`${data.indexedSources} indexed · ${data.publishedSources} published`} />
+            <StatCard label="Website deployments" value={data.deployments} hint={`${data.readyDeployments} ready for visitors`} />
+          </div>
 
           <Panel
             aria-labelledby="recent-heading"
-            eyebrow="Activity"
             title={<span id="recent-heading">Recent work</span>}
             actions={
-              <Button variant="ghost" size="sm" onClick={() => go("/dashboard/executions")}>
+              <Button variant="ghost" size="sm" icon={Icon.next} onClick={() => go("/dashboard/executions")}>
                 All executions
               </Button>
             }
           >
             {data.executions.length ? (
-              <ul className="flex flex-col">
+              <ul className="-mx-4 -mb-4 flex flex-col">
                 {data.executions.map((e) => (
-                  <li key={e.id} className="flex items-center justify-between gap-4 border-t border-border py-3 first:border-t-0 first:pt-0">
-                    <div className="flex min-w-0 flex-col gap-0.5">
-                      <p className="truncate text-label font-semibold text-text">{e.summary || e.message || "Website task"}</p>
-                      <p className="font-mono text-caption nums text-text-3">{fmtDate(e.created_at)}</p>
-                    </div>
-                    <ExecutionChip status={e.status} />
+                  <li key={e.id}>
+                    <button
+                      type="button"
+                      onClick={() => go("/dashboard/executions")}
+                      className="flex w-full items-center justify-between gap-4 border-t border-border px-4 py-2.5 text-left transition-colors hover:bg-surface-2"
+                    >
+                      <span className="flex min-w-0 flex-col">
+                        <span className="truncate text-label font-medium text-text">{e.summary || e.message || "Website task"}</span>
+                        <span className="text-caption nums text-text-3">{fmtDate(e.created_at)}</span>
+                      </span>
+                      <ExecutionChip status={e.status} />
+                    </button>
                   </li>
                 ))}
               </ul>
             ) : (
-              <div className="flex items-start gap-3 rounded-button bg-surface-2 p-4">
-                <Icon.sessionBar {...ICON_PROPS} className="shrink-0 text-text-2" />
-                <div className="flex flex-col gap-0.5">
-                  <p className="text-label font-semibold text-text">No work to show yet</p>
-                  <p className="text-label text-text-2">Visitor questions and approved actions appear here once installed.</p>
-                </div>
-              </div>
+              <EmptyState
+                size="compact"
+                framed={false}
+                illustration="executions"
+                title="No work to show yet"
+                body="Visitor questions and approved actions appear here once installed."
+              />
             )}
           </Panel>
 
-          <footer className="flex flex-wrap items-center gap-x-4 gap-y-2 text-label text-text-2">
-            <span className="font-mono text-keys nums">{plural(data.agents, "agent")}</span>
-            <span className="font-mono text-keys nums">{plural(data.sources, "knowledge source")}</span>
-            <Button variant="ghost" size="sm" onClick={() => go("/dashboard/usage")}>
+          <footer className="flex flex-wrap items-center justify-end gap-2">
+            <Button variant="ghost" size="sm" icon={Icon.chart} onClick={() => go("/dashboard/usage")}>
               View usage and budget
             </Button>
           </footer>
         </div>
       )}
     </>
+  );
+}
+
+function OverviewSkeleton() {
+  return (
+    <PageSkeleton label="Checking your workspace…">
+      <div className="flex flex-col gap-5">
+        <div className="overflow-hidden rounded-panel border border-border bg-surface shadow-card">
+          <div className="flex items-center gap-6 border-b border-border bg-surface-2 px-5 py-5">
+            <div className="flex flex-1 flex-col gap-2.5">
+              <Skeleton width={72} height={9} />
+              <Skeleton width="45%" height={16} />
+              <Skeleton width="60%" height={10} />
+              <Skeleton width={192} height={6} round />
+            </div>
+            <Skeleton width={150} height={100} className="rounded-tile" />
+          </div>
+          {Array.from({ length: 4 }, (_, i) => (
+            <div key={i} className="flex items-center gap-4 border-t border-border px-5 py-4 first:border-t-0">
+              <Skeleton width={44} height={44} className="rounded-tile" />
+              <div className="flex flex-1 flex-col gap-2">
+                <Skeleton width={["34%", "42%", "38%", "46%"][i]} height={11} />
+                <Skeleton width={["52%", "58%", "48%", "55%"][i]} height={9} />
+              </div>
+              <Skeleton width={72} height={32} className="rounded-button" />
+            </div>
+          ))}
+        </div>
+        <div className="grid grid-cols-3 gap-3">
+          {Array.from({ length: 3 }, (_, i) => (
+            <div key={i} className="flex flex-col gap-2.5 rounded-panel border border-border bg-surface p-4 shadow-card">
+              <Skeleton width="40%" height={9} />
+              <Skeleton width="25%" height={22} />
+              <Skeleton width="60%" height={9} />
+            </div>
+          ))}
+        </div>
+      </div>
+    </PageSkeleton>
   );
 }
