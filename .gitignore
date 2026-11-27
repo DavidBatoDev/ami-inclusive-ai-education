@@ -1,0 +1,9 @@
+.env
+node_modules
+.claude/settings.local.json
+.claude/hooks/supabase-elicitations.log
+dist/
+widget/dist/
+site/
+supabase/.temp/
+*.log
