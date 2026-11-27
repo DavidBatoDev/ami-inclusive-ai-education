@@ -1,0 +1,87 @@
+{
+  "$description": "Ami brand tokens, direction Riso (locked 2026-11-26). Source of truth for the app. Figma: file rm9bYlN6Jo94Iv96Rjsv7a, page 'Round 2 · Ami directions', section 'A · Riso'.",
+  "name": "Ami · Riso",
+  "color": {
+    "ink":        { "value": "#101A4A", "role": "Dark ground, primary text, headings" },
+    "tangerine":  { "value": "#FF5F1F", "role": "Mid ground, energy (public pages only)" },
+    "paper":      { "value": "#FFF1E4", "role": "Light ground (public/student pages)" },
+    "paperCalm":  { "value": "#FAF7F3", "role": "Working surface in Lab Studio" },
+    "hotPink":    { "value": "#FF4FA0", "role": "Primary action, current step, pointer on light pages" },
+    "sunshine":   { "value": "#FFD93D", "role": "Pointer on dark pages, warnings, speaker marker" },
+    "risoBlue":   { "value": "#3B4DF0", "role": "UI primary, links, learner message bubble" },
+    "mint":       { "value": "#5EE6A8", "role": "Done / success on dark" },
+    "success":    { "value": "#2E9E6B", "role": "Done / success on light" },
+    "successTint":{ "value": "#E3F5EC", "role": "Private strip, in-sync background" },
+    "foil":       { "value": "linear-gradient(90deg,#F3E3BC,#D2AA5C,#F3E3BC)", "role": "Hairlines and thin borders only. Never fills." },
+    "inkTint08":  { "value": "rgba(16,26,74,.08)", "role": "Neutral chip fill" },
+    "hairline":   { "value": "rgba(16,26,74,.12)", "role": "Borders on light" }
+  },
+  "ground": {
+    "dark":  { "from": "#18246E", "to": "#0B1038", "glow": ["rgba(255,79,160,.28)", "rgba(59,77,240,.40)"], "text": "#FFFFFF", "pointer": "#FFD93D", "primaryButton": { "bg": "#FFD93D", "fg": "#101A4A" } },
+    "mid":   { "from": "#FF7A3D", "to": "#FF4A10", "text": "#101A4A", "pointer": "#101A4A", "primaryButton": { "bg": "#101A4A", "fg": "#FFFFFF" } },
+    "light": { "from": "#FFF6EC", "to": "#FFE3CE", "text": "#101A4A", "pointer": "#FF4FA0", "primaryButton": { "bg": "#FF4FA0", "fg": "#FFFFFF" } },
+    "note": "Every ground carries texture (see texture). Working screens in Lab Studio use paperCalm with fibers at ~30% and no blobs."
+  },
+  "texture": {
+    "grain":    { "type": "fractalNoise", "baseFrequency": 0.9, "octaves": 2, "opacity": { "marketing": 0.2, "workingSurface": 0.045, "sidebar": 0.12 }, "blend": "multiply" },
+    "halftone": { "dot": "2.6px", "pitch": "26-34px", "color": "#FF4FA0 on dark, #FF5F1F on light, #101A4A on tangerine", "mask": "linear-gradient(135deg, transparent 10-40%, #000 100%)", "opacity": "0.2-0.55" },
+    "fibers":   { "use": "light ground", "color": "#B5654A", "opacity": 0.2, "workingSurface": 0.3 },
+    "speckle":  { "use": "light ground, marketing only", "color": "#FF5F1F", "opacity": 0.3 },
+    "blobs":    { "use": "dark and mid grounds", "blur": "up to 160px", "colors": ["#FF4FA0", "#3B4DF0", "#FF5F1F", "#FFD93D"] }
+  },
+  "font": {
+    "display": { "family": "Caprasimo", "weights": [400], "use": "Wordmark, QR poster, one hero moment per page. Not for UI headings." },
+    "body":    { "family": "Atkinson Hyperlegible Next", "weights": [400, 500, 700], "use": "All UI and headings (bold, letter-spacing -0.01 to -0.02em). Chosen for low-vision readability." },
+    "mono":    { "family": "DM Mono", "weights": [400], "use": "Step codes, hex values, tiny labels, uppercase with +0.14em tracking" },
+    "fallback": "system-ui, sans-serif",
+    "googleFontsUrl": "https://fonts.googleapis.com/css2?family=Caprasimo&family=Atkinson+Hyperlegible+Next:wght@400;500;700&family=DM+Mono&display=swap"
+  },
+  "type": {
+    "h1": { "size": 56, "weight": 700, "tracking": "-0.02em", "lineHeight": 1.05 },
+    "h2": { "size": 28, "weight": 700, "tracking": "-0.01em" },
+    "body": { "size": 16, "lineHeight": 1.45 },
+    "bodyLarge": { "size": 20, "lineHeight": 1.5 },
+    "caption": { "size": 12.5, "lineHeight": 1.3 },
+    "mono": { "size": 12, "tracking": "0.14em", "transform": "uppercase" },
+    "minimumLearnerText": "16px, user adjustable to 200%"
+  },
+  "radius": { "chip": 8, "button": 10, "input": 8, "card": 16, "cardLarge": 28, "panel": 22, "pillStatus": 99, "note": "Controls are crisp (8-10). Pill (99) only for 'In sync' type status and the pointer label." },
+  "shadow": {
+    "card": "0 2px 4px rgba(16,26,74,.06), 0 28px 56px rgba(16,26,74,.10)",
+    "overlayPanel": "0 2px 4px rgba(16,26,74,.06), 0 28px 56px rgba(16,26,74,.30)",
+    "nudge": "0 14px 30px rgba(16,26,74,.25)"
+  },
+  "spacing": { "unit": 8, "pageGutter": 96, "cardPadding": 24 },
+  "overlay": {
+    "panel": { "width": 360, "height": 480, "dock": "bottom-right", "offset": 22, "border": "1.5px solid #D9B873", "radius": 22 },
+    "bubble": { "size": 64, "bg": "#101A4A", "border": "2px solid #D9B873", "notificationDot": "#FF4FA0" },
+    "header": { "bg": "#101A4A", "height": 56, "wordmark": "Caprasimo 21px white", "languageChip": { "bg": "#FF4FA0", "fg": "#FFFFFF", "radius": 8 } },
+    "privateStrip": { "bg": "#E3F5EC", "fg": "#1D6B47", "text": "Private. Only you can see this chat." },
+    "stepStrip": { "bg": "#F3F0EA", "inSyncBg": "#E3F5EC", "font": "DM Mono 12px", "text": "Room: step N  |  You: step N" },
+    "pointer": { "ringWidth": 4, "ringRadius": 14, "pulseRing": "2px at 40% opacity, +10px", "label": { "bg": "#FF4FA0", "fg": "#FFFFFF", "radius": 99, "text": "Click here" }, "cursor": "white arrow, ink stroke 2px" },
+    "rules": ["Docks bottom-right, draggable, remembers position", "Never covers the element it points at", "Esc closes. Ami never clicks for the learner", "Reduced motion: no pulse, ring simply appears", "Pointer colour follows ground.pointer"]
+  },
+  "motion": { "principle": "Calm. Ease-out, 200-400ms. Pulse 1.8s loop on the pointer ring only.", "reducedMotion": "Honor prefers-reduced-motion: remove pulse and mascot idle loops, keep state changes instant." },
+  "accessibility": { "target": "WCAG 2.2 AA", "notes": ["Text on tangerine must be ink #101A4A (white fails)", "Hot pink buttons need white 18px bold or ink text", "Focus ring: 3px #3B4DF0 with 2px offset", "Never rely on colour alone for stuck/done states"] },
+  "mascot": {
+    "name": "Ami",
+    "description": "White clay-like blob, two small horns on top, two oval eyes, pink cheeks, ink shoes. Never busier than that.",
+    "bodyPath_viewBox_0_0_220_310": "M38 240 C14 240 8 204 12 162 C16 122 32 92 46 62 C54 40 64 14 80 12 C92 11 97 38 100 52 C103 38 108 11 120 12 C136 14 146 40 154 62 C168 92 184 122 188 162 C192 204 186 240 162 240 Z (translate x by +10)",
+    "poses": ["idle", "point", "wave"],
+    "fill": "radial #FFFFFF to #FFE0CE (center 38%,28%)",
+    "edge": "#FFC9AE at 70%",
+    "shoes": "#101A4A to #0B1038",
+    "cheeks": "#FF4FA0 at 50%, blur 6",
+    "eyes": "#10163A, 15x28, white glint 5x8",
+    "usage": "Studio screens: wordmark and mark only, no mascot. Learner side, QR poster and marketing: mascot allowed."
+  },
+  "logo": { "mark": "Ami silhouette in a rounded square (radius 28%)", "onDark": { "bg": "#FFD93D", "fg": "#101A4A" }, "onLight": { "bg": "#101A4A", "fg": "#FFD93D" }, "wordmark": "Ami in Caprasimo" },
+  "voice": {
+    "keywords": ["Patient", "Warm", "Plain", "Playful", "Steady", "Together", "Hands-on", "Unhurried"],
+    "avoid": ["just", "simply", "obviously", "easy", "wrong", "failed", "user", "Error:"],
+    "dials": { "calmVsHyped": 0.2, "playfulVsSerious": 0.3, "plainVsTechnical": 0.15, "taglishVsEnglish": "mirror the learner" },
+    "say": ["You're on step 3. Let's get you back.", "Tap the blue Sign in button, top right.", "Take your time. I'll wait.", "Pindutin mo yung asul na button.", "That one's tricky. Let's try another way."],
+    "studioTone": "Plain and professional: 'Upload your lab', 'Customize the lab', 'Run through the lab', 'Publish and share', 'Room overview'."
+  },
+  "doNot": ["Do not use Tagalog colour or ground names, parol or weave motifs, cream 'Papel', mono-caps kickers with italic serif: that is Kinulayan, a different product.", "No flat backgrounds on public pages.", "No foil as a fill.", "No mascot on Lab Studio working screens."]
+}
