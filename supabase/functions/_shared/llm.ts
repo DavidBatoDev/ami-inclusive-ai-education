@@ -1,8 +1,11 @@
 // Model gateway. Raw fetch, no SDKs:
 // OpenAI Responses API and Anthropic Messages API, exactly one tool call per request.
-// Every call is recorded in usage_records (reserved → completed/failed). Keys are BYOK, so usage is
-// recorded, never blocked. Costs come only from MODEL_CATALOG prices; without them cost is 0 and
-// marked as an estimate (honest numbers: we never invent prices).
+// Every call is recorded in usage_records (reserved → completed/failed). Two funding sources:
+// - byok ("Your API key"): usage is recorded, never blocked.
+// - platform ("Ami credits"): Ami's own key (AMI_OPENAI_API_KEY / AMI_ANTHROPIC_API_KEY); only models
+//   priced in MODEL_CATALOG; the worst case is reserved from usage_budgets before the call and the
+//   actual cost settled after.
+// Costs come only from MODEL_CATALOG prices; without them cost is 0 and marked as an estimate.
 import { admin, HttpError } from "./http.ts";
 import { readSecret } from "./vault.ts";
 
@@ -63,6 +66,13 @@ export function capabilitiesOf(provider: Provider, model: string): string[] {
   return [];
 }
 
+/** Ami's own provider key, used by 'platform' (Ami credits) connections. */
+export function platformKey(provider: Provider): string {
+  const key = Deno.env.get(provider === "openai" ? "AMI_OPENAI_API_KEY" : "AMI_ANTHROPIC_API_KEY");
+  if (!key) throw new HttpError(503, "Ami credits aren't available yet for this provider.");
+  return key;
+}
+
 export async function connectionKey(orgId: string, connectionId: string): Promise<{ provider: Provider; key: string; funding: string }> {
   const { data } = await admin()
     .from("provider_connections")
@@ -71,6 +81,7 @@ export async function connectionKey(orgId: string, connectionId: string): Promis
     .eq("id", connectionId)
     .maybeSingle();
   if (!data || data.revoked_at) throw new HttpError(409, "That model connection is revoked or missing");
+  if (data.funding_source === "platform") return { provider: data.provider, key: platformKey(data.provider), funding: "platform" };
   if (!data.credential_secret_id) throw new HttpError(409, "That model connection has no API key");
   return { provider: data.provider, key: await readSecret(data.credential_secret_id), funding: data.funding_source };
 }
@@ -84,6 +95,23 @@ export async function listModels(provider: Provider, key: string): Promise<strin
   const j = await res.json().catch(() => ({}));
   if (!res.ok) throw new HttpError(res.status === 401 ? 400 : 502, providerError(provider, j, res.status));
   return ((j.data ?? []) as { id: string }[]).map((m) => m.id).sort();
+}
+
+/** Models usable with Ami credits: listed with Ami's key and priced in MODEL_CATALOG. */
+export async function listPlatformModels(provider: Provider): Promise<string[]> {
+  const models = await listModels(provider, platformKey(provider));
+  return models.filter((m) => priced(provider, m));
+}
+
+function priced(provider: Provider, model: string): CatalogEntry | null {
+  const c = catalog().find((e) => e.provider === provider && e.id === model);
+  return c?.input_per_mtok_usd && c.output_per_mtok_usd ? c : null;
+}
+
+/** Worst-case cost of one call: a full context window of input plus the maximum output. */
+function worstCaseMicroUsd(c: CatalogEntry, maxOutputTokens: number): number {
+  const inPrice = Math.max(c.input_per_mtok_usd ?? 0, c.cache_write_per_mtok_usd ?? 0, c.cache_read_per_mtok_usd ?? 0);
+  return Math.ceil((c.context_window ?? 128000) * inPrice + maxOutputTokens * (c.output_per_mtok_usd ?? 0));
 }
 
 function providerError(provider: Provider, j: Record<string, any>, status: number): string {
@@ -107,11 +135,28 @@ export async function callModel(call: ModelCall): Promise<ModelResult> {
   const { provider, key, funding } = await connectionKey(call.orgId, call.connectionId);
   const db = admin();
   const requestId = call.requestId ?? crypto.randomUUID();
+  const platform = funding === "platform";
+
+  // Ami credits: reserve the worst case before anything is sent.
+  let reserved = 0;
+  if (platform) {
+    const c = priced(provider, call.model);
+    if (!c) throw new HttpError(400, "This model can't be used with Ami credits.");
+    reserved = worstCaseMicroUsd(c, call.maxOutputTokens ?? 2048);
+    const { data: ok, error } = await db.rpc("reserve_credits", { org: call.orgId, amount: reserved });
+    if (error) throw new HttpError(500, "Couldn't check Ami credits");
+    if (!ok) throw new HttpError(402, "This workspace is out of Ami credits.");
+  }
+  const settle = async (actual: number) => {
+    if (platform) await db.rpc("settle_credits", { org: call.orgId, reserved, actual });
+  };
+
   const { data: rec } = await db
     .from("usage_records")
     .insert({
       org_id: call.orgId, request_id: requestId, agent_id: call.agentId ?? null, execution_id: call.executionId ?? null,
       connection_id: call.connectionId, provider, model: call.model, operation: call.operation, funding_source: funding, status: "reserved",
+      cost_micro_usd: reserved,
     })
     .select("id")
     .single();
@@ -120,10 +165,16 @@ export async function callModel(call: ModelCall): Promise<ModelResult> {
   try {
     result = provider === "openai" ? await openai(key, call) : await anthropic(key, call);
   } catch (e) {
-    if (rec) await db.from("usage_records").update({ status: "failed" }).eq("id", rec.id);
+    // A provider error response (HttpError) means the call was rejected: release the reservation.
+    // A network/unknown failure after sending may still have been billed: charge the reservation as an estimate.
+    const billed = !(e instanceof HttpError) || (e as { billed?: boolean }).billed === true;
+    const charge = platform && billed ? reserved : 0;
+    await settle(charge);
+    if (rec) await db.from("usage_records").update({ status: "failed", cost_micro_usd: charge, cost_is_estimate: true }).eq("id", rec.id);
     throw e;
   }
   const { cost, estimate } = costMicroUsd(provider, call.model, result.usage);
+  await settle(cost);
   if (rec) {
     await db.from("usage_records").update({
       status: "completed", input_tokens: result.usage.input, output_tokens: result.usage.output,
@@ -161,7 +212,8 @@ async function openai(key: string, call: ModelCall): Promise<ModelResult> {
     try {
       args = JSON.parse(fc.arguments || "{}");
     } catch {
-      throw new HttpError(502, "The model returned invalid tool arguments");
+      // The provider answered (and billed) but the output is unusable.
+      throw Object.assign(new HttpError(502, "The model returned invalid tool arguments"), { billed: true });
     }
   }
   const u = j.usage ?? {};

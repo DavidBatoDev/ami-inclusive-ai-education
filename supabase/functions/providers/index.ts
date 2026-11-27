@@ -2,7 +2,7 @@
 // POST { action, org_id, ... } — actions: create | update | revoke | test | models.
 // Keys go straight into Vault; responses never include a key or its Vault id.
 import { admin, body, caller, HttpError, json, requireRole, serve } from "../_shared/http.ts";
-import { capabilitiesOf, connectionKey, listModels, type Provider } from "../_shared/llm.ts";
+import { capabilitiesOf, connectionKey, listModels, listPlatformModels, type Provider } from "../_shared/llm.ts";
 import { deleteSecret, storeSecret, updateSecret } from "../_shared/vault.ts";
 
 const PUBLIC_COLS = "id, org_id, provider, funding_source, label, key_hint, discovered_models, catalog_checked_at, created_at, revoked_at";
@@ -29,6 +29,20 @@ serve(async (req) => {
       if (!["openai", "anthropic"].includes(provider)) throw new HttpError(400, "Provider must be OpenAI or Anthropic");
       const label = String(b.label ?? "").trim();
       if (!label || label.length > 100) throw new HttpError(400, "Give the connection a name (up to 100 characters)");
+      const funding = b.funding_source === undefined ? "byok" : String(b.funding_source);
+      if (funding !== "byok" && funding !== "platform") throw new HttpError(400, "Choose your API key or Ami credits");
+      if (funding === "platform") {
+        if (b.api_key) throw new HttpError(400, "Ami credits connections don't take an API key");
+        const models = await listPlatformModels(provider);
+        const { data: row, error } = await sb
+          .from("provider_connections")
+          .insert({ org_id: orgId, provider, label, funding_source: "platform", key_hint: null, credential_secret_id: null, discovered_models: models, catalog_checked_at: new Date().toISOString() })
+          .select(PUBLIC_COLS)
+          .single();
+        if (error) throw new HttpError(400, error.message);
+        await audit("provider.create", row.id);
+        return json(row, 201);
+      }
       const key = String(b.api_key ?? "").trim();
       if (key.length < 10) throw new HttpError(400, "Paste the provider's API key");
       const models = await listModels(provider, key); // validates the key before we store it
@@ -54,6 +68,7 @@ serve(async (req) => {
         if (!label || label.length > 100) throw new HttpError(400, "Give the connection a name (up to 100 characters)");
         patch.label = label;
       }
+      if (b.api_key && c.funding_source === "platform") throw new HttpError(400, "Ami credits connections use Ami's key; only the name can change");
       if (b.api_key) {
         const key = String(b.api_key).trim();
         patch.discovered_models = await listModels(c.provider, key);
@@ -78,8 +93,8 @@ serve(async (req) => {
     case "test": {
       await requireRole(db, userId, orgId, ["owner", "admin"]);
       const c = await connection();
-      const { provider, key } = await connectionKey(orgId, c.id);
-      const models = await listModels(provider, key);
+      const { provider, key, funding } = await connectionKey(orgId, c.id);
+      const models = funding === "platform" ? await listPlatformModels(provider) : await listModels(provider, key);
       await sb.from("provider_connections").update({ discovered_models: models, catalog_checked_at: new Date().toISOString() }).eq("id", c.id);
       const usable = models.filter((m) => capabilitiesOf(provider, m).includes("tool_calling")).length;
       return json({ ok: true, message: `Connected. ${usable} model${usable === 1 ? "" : "s"} can plan for an agent.`, model_count: models.length });
