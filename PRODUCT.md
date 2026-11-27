@@ -28,7 +28,8 @@ Context: services across the Philippines are moving online fast (the E-Governanc
 | Area | Behavior |
 |---|---|
 | Accounts | Email + password, email verification, password reset. Workspaces with owner / admin / member roles; owners rename |
-| Model providers | OpenAI or Anthropic, business API key (BYOK). Key validated, stored in Vault; test connection, list models with capabilities, rotate key, revoke |
+| Model providers | OpenAI or Anthropic, paid with the business's own API key (validated, stored in Vault, rotate key) or with Ami credits (Ami's key, priced models only). Test connection, list models with capabilities, revoke |
+| Ami credits | Operator grants credits per workspace; each call reserves its worst case and settles the actual cost; balance (available, reserved, spent) on the Usage page |
 | Agents | Name, description, instructions (≤16,000 chars), communication style, allowed website actions (read and point always; fill, click, navigate optional), approval mode (every action / only changes), model routes (planning is used at runtime), session limits |
 | Agent studio | An AI drafts or revises the agent from a plain-language request (one metered model call per request); nothing is saved until Save |
 | Knowledge | Bases; sources from files (PDF, DOCX, MD, TXT ≤20 MB), websites (same-site crawl ≤30 pages, robots.txt) or text; immutable versions; publish/unpublish the active version; retrieval test (hybrid semantic + full-text, fused by rank) |

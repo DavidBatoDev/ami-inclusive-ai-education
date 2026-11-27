@@ -33,9 +33,13 @@ flowchart LR
 | Agents | `agents` (limits, permission policy, model routes as JSON; a trigger rejects routes to revoked or foreign connections) |
 | Knowledge | `knowledge_bases`, `knowledge_sources` (active + published version), `knowledge_versions` (immutable), `knowledge_chunks` (`vector(384)`, generated `tsvector`), `agent_knowledge_bindings`; RPCs `set_source_publication`, `match_knowledge` |
 | Website | `deployments`, `deployment_secrets`, `visitor_sessions`, `visitor_daily_usage`, `executions`, `execution_steps`, `execution_approvals`, `execution_events`, `app_screens`, `app_controls` |
-| Usage | `usage_records`, `usage_budgets` |
+| Usage | `usage_records`, `usage_budgets`, `credit_grants` |
 
 Ids are prefixed strings (`org_…`, `agt_…`, `kv_…`). Composite `(org_id, id)` foreign keys stop cross-workspace references. Storage bucket `knowledge` is private; paths are `<org>/<source>/<version>/<file>`.
+
+## Ami credits
+
+A provider connection has a `funding_source`: `byok` (the business's key, in Vault) or `platform` (Ami credits: Ami's key from `AMI_OPENAI_API_KEY` / `AMI_ANTHROPIC_API_KEY`, no stored credential). Only models priced in `MODEL_CATALOG` can run on Ami credits. Operators add credits with `grant_ami_credits` (service role only), which writes `credit_grants` and raises `usage_budgets.granted_micro_usd`. Before each call the gateway (`_shared/llm.ts`) reserves the worst case with `reserve_credits` (402 if the balance is short); afterwards `settle_credits` releases the reservation and charges the actual cost. A rejected request is released at no charge; a network failure after sending is charged the reservation as an estimate. The `CHECK spent + reserved <= granted` always holds.
 
 ## Edge Functions (`supabase/functions/`)
 
@@ -68,4 +72,4 @@ Planning turn: retrieve published passages → one model call with the planner p
 
 ## Environment
 
-Browser: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. Functions: built-ins plus optional `MODEL_CATALOG`, `WIDGET_PEPPER`.
+Browser: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. Functions: built-ins plus optional `MODEL_CATALOG`, `WIDGET_PEPPER`; for Ami credits `AMI_OPENAI_API_KEY`, `AMI_ANTHROPIC_API_KEY` and priced `MODEL_CATALOG` entries.

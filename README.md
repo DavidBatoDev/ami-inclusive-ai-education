@@ -64,10 +64,22 @@ VITE_SUPABASE_ANON_KEY=<anon key>          # public; row-level security protects
 2. Deploy the Edge Functions in `supabase/functions/` (`providers`, `agents-assist`, `knowledge`, `widget`). They use the built-in `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY`. Optional secrets:
    - `MODEL_CATALOG`: JSON list of `{provider, id, capabilities, input_per_mtok_usd, output_per_mtok_usd, …}` to override capabilities and price usage. Without prices, costs show as not priced.
    - `WIDGET_PEPPER`: secret used to derive visitor keys (defaults to a value derived from the service role key).
+
+   Ami credits (connections that run on Ami's own provider key instead of the business's) also need:
+   - `AMI_OPENAI_API_KEY` and/or `AMI_ANTHROPIC_API_KEY`: Ami's provider keys. Without one, Ami credits are unavailable for that provider.
+   - `MODEL_CATALOG` with `input_per_mtok_usd`, `output_per_mtok_usd` (and ideally `context_window`, cache prices) for every model offered on Ami credits. Only priced models can be used with Ami credits.
+
+   Grant credits to a workspace (amounts in micro-USD; `5000000` = $5), from the SQL editor or any service-role connection:
+
+   ```sql
+   select public.grant_ami_credits('<org id>', 5000000, 'trial');
+   ```
+
+   Each call on Ami credits reserves its worst-case cost first (full context window plus maximum output), then settles the actual cost. A workspace with too little balance gets "This workspace is out of Ami credits."
 3. Auth: enable email confirmation for production (Authentication → Sign In / Providers → Email).
 
 ## Status
 
 - Built: everything above, with safety rules in the widget runtime (origin allowlist, hashed session tokens, deterministic risk tiers, digest-bound approvals that expire in 5 minutes, critical actions handed back, verification against fresh page observations, citations only from published knowledge).
-- Not yet: site secrets for signed-in visitors (so "Accept signed-in users only" stays off), reindex, clearing the whole app map, editing per-model fallbacks, platform-funded trial credit, invites and team management, automated tests for the web app.
+- Not yet: site secrets for signed-in visitors (so "Accept signed-in users only" stays off), reindex, clearing the whole app map, editing per-model fallbacks, invites and team management, automated tests for the web app.
 - Embeddings use Supabase's built-in `gte-small` (384 dimensions); no key is needed for them.
