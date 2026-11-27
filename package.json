@@ -1,0 +1,38 @@
+{
+  "name": "fde-academy",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview --port 3917",
+    "test": "vitest run --passWithNoTests",
+    "build:widget": "vite build --config widget/vite.config.ts && node -e \"require('fs').copyFileSync('widget/dist/ami.js','public/widget/ami.js')\""
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "^5.3.0",
+    "@fontsource-variable/geist-mono": "^5.3.0",
+    "@fontsource/atkinson-hyperlegible-next": "^5.3.0",
+    "@fontsource/caprasimo": "^5.3.0",
+    "@fontsource/dm-mono": "^5.3.0",
+    "@fontsource/silkscreen": "^5.3.0",
+    "@supabase/supabase-js": "^2.45.4",
+    "@types/three": "^0.186.0",
+    "gsap": "^3.15.0",
+    "pixelarticons": "^2.4.2",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "three": "^0.186.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/react": "^19.1.8",
+    "@types/react-dom": "^19.1.6",
+    "@vitejs/plugin-react": "^6.0.2",
+    "tailwindcss": "^4.3.3",
+    "typescript": "~6.0.3",
+    "vite": "^8.0.16",
+    "vitest": "^5.0.3",
+    "zod": "^4.6.7"
+  }
+}
