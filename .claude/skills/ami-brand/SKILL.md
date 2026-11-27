@@ -7,7 +7,7 @@ description: Ami's brand kit and rules. Use whenever someone says "use brand", "
 
 ## v1 clean (Dec 2026): these override anything below that conflicts
 
-The owner asked for a clean, compact, professional dashboard (like getcko-app). In the dashboard, auth and welcome tour:
+The owner asked for a clean, compact, professional dashboard. In the dashboard, auth and welcome tour:
 
 - **Type:** Geist (UI + headings) and Geist Mono (ids, keys, code only). No Caprasimo, Atkinson, DM Mono or Silkscreen. Body 14px; `text-h1` is 24px.
 - **No textures or dots.** `Surface` ignores `texture`/`intensity`; don't add pattern backgrounds.
