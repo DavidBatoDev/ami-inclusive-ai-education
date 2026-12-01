@@ -87,6 +87,8 @@ export class PilotWidget {
     style.textContent = STYLES + PILOT_STYLES;
     this.root.append(style);
     this.pointer = new Pointer(this.root);
+    // The visitor did the highlighted step themselves: continue without waiting for the button.
+    this.pointer.onDone = () => { if (this.point) void this.completePoint(); };
     this.surface = new PageSurface(
       document,
       (node) => host === node || host.contains(node),
@@ -657,8 +659,10 @@ export class PilotWidget {
   }
   private renderContinue() {
     const card = el("div", "card");
+    const say = typeof this.point?.input?.say === "string" ? this.point.input.say.trim() : "";
     card.append(
-      el("p", "", "Follow the highlighted step on the page, then continue."),
+      el("p", "", say || "Follow the highlighted step on the page, then continue."),
+      ...(say ? [el("p", "hint", "Do this on the page, then continue.")] : []),
       this.button("I’ve completed this step", "primary", () => void this.completePoint()),
     );
     this.controls.replaceChildren(card);

@@ -242,7 +242,7 @@ export class PageSurface implements Surface {
         throw new RefusedAction("The action is missing its target guard.");
       this.checkGuard(element, command.guard_label);
       if (command.name === "point_at") {
-        this.pointer.show(element, nameOf(element));
+        this.pointer.show(element, typeof command.input.say === "string" && command.input.say.trim() ? command.input.say.trim() : nameOf(element));
         return { ...base, ok: true, content: [] };
       }
       if (command.kind !== "action") throw new RefusedAction("An action command is required.");

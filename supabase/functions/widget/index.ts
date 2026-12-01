@@ -35,7 +35,13 @@ than one record and nothing decides between them, change nothing and finish with
 "answered", asking which one and naming the candidates. When a request has several parts, complete
 and verify each before finishing, and say what you did.
 
-For guidance use point_at. To change the page propose form_input, left_click or navigate with
+For guidance use point_at, one step at a time, and always pass "say": one short, specific instruction
+for that step (what to choose or type, using values from the visitor's request when given). In guide
+mode, walk a form in visual order: point at the first empty required field first, then, after the
+visitor continues, read the page again and point at the next empty field. Point at a submit control
+(Save, Send, Create) only when every required field is filled; never skip ahead. If a value the
+visitor asked for is not available (e.g. a customer that does not exist), say so in "say" and suggest
+the closest option or how to add it. To change the page propose form_input, left_click or navigate with
 the intent of the step and an independently observable expected outcome, never the action's own
 ok status. Declare intent honestly: navigate/open/filter/fill for steps that change nothing
 durable, submit/save for steps that save, create, edit, comment or add a note, irreversible
@@ -98,7 +104,7 @@ const def = (name: string, description: string, properties: Record<string, unkno
   ({ name, description, parameters: { type: "object", additionalProperties: false, properties, required } });
 const TOOLS: Tool[] = [
   def("read_page", "Request a fresh current-page observation.", {}, []),
-  def("point_at", "Highlight a current semantic page target for the visitor.", { ref }, ["ref"]),
+  def("point_at", "Highlight one current page target and tell the visitor exactly what to do with it (one short instruction).", { ref, say: { type: "string", minLength: 1, maxLength: 200, description: "One short instruction for this step, e.g. \"Pick the customer this invoice is for.\"" } }, ["ref", "say"]),
   def("form_input", "Fill an ordinary non-sensitive field.", { ref, text: { type: "string", maxLength: 5000 }, intent, verification: VERIFICATION }, ["ref", "text", "verification"]),
   def("left_click", "Click a page target.", { ref, intent, verification: VERIFICATION }, ["ref", "verification"]),
   def("navigate", "Open another page of this same-origin app by path, e.g. /settings/team.", { path: { type: "string", minLength: 1, maxLength: 500 }, intent, verification: VERIFICATION }, ["path", "verification"]),
