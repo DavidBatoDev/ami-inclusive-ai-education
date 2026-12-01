@@ -20,7 +20,7 @@ button { cursor: pointer; }
   display: flex; width: 64px; height: 64px; padding: 0; border-radius: 16px;
   align-items: center; justify-content: center;
 }
-.launcher canvas { width: 44px; image-rendering: pixelated; }
+.launcher svg { height: 40px; width: auto; }
 
 .panel {
   display: flex; flex-direction: column; width: min(380px, calc(100vw - 32px));
@@ -86,7 +86,6 @@ button { cursor: pointer; }
 }
 .pointer-ami {
   position: fixed; left: 0; top: 0; z-index: 2147482999; pointer-events: none;
-  image-rendering: pixelated;
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 `;

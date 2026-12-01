@@ -23,7 +23,7 @@ export const PILOT_STYLES = `
 .panel { width:min(400px,calc(100vw - 32px));max-height:min(700px,calc(100dvh - 32px));border-radius:12px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;box-shadow:var(--pilot-shadow); }
 .launcher { width:56px;height:56px;border-radius:14px;box-shadow:var(--pilot-shadow-1);transition:border-color 140ms,transform 140ms; }
 .launcher:hover { border-color:var(--pilot-muted); }
-.launcher canvas { width:36px; }
+.launcher { display:grid;place-items:center; } .launcher svg { height:40px;width:auto; }
 
 /* Header */
 .header { padding:10px 10px 10px 18px;border-bottom:1px solid var(--pilot-line);gap:6px; }

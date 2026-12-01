@@ -7,7 +7,8 @@ import type {
 } from "./vendor/contracts";
 import { PageActivity } from "./page-activity";
 import { PageSurface } from "./page-surface";
-import { drawAmi, Pointer } from "./pointer";
+import { Pointer } from "./pointer";
+import { amiSvg } from "./vendor/mascot";
 import { PilotState, type PendingTask } from "./pilot-state";
 import { STYLES } from "./styles";
 import { PILOT_STYLES } from "./pilot-styles";
@@ -204,10 +205,7 @@ export class PilotWidget {
     this.launcher.type = "button";
     this.launcher.setAttribute("aria-label", "Open Ami website assistant");
     this.launcher.setAttribute("aria-controls", "ami-pilot-panel");
-    const mascot = el("canvas");
-    drawAmi(mascot, 3);
-    mascot.setAttribute("aria-hidden", "true");
-    this.launcher.append(mascot);
+    this.launcher.append(amiSvg("wave", 40));
     this.launcher.addEventListener("click", () => {
       this.open = true;
       this.visibility();
