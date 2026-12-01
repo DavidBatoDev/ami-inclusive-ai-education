@@ -575,7 +575,7 @@ async function view(id: string) {
   return {
     id: e.id, status: e.status, summary: e.summary, citations: e.citations ?? [],
     events: (events ?? []).filter((v) => !v.type.startsWith("status:") || v.type === `status:${e.status}`).map((v) => ({ id: v.id, type: v.type, message: v.message, created_at: v.created_at })),
-    command: dispatchable ? { id: open.id, name: open.name, input: open.input, guard_label: open.guard_label, kind: open.kind, verification: open.verification, risk_class: open.risk_class } : null,
+    command: dispatchable || approval?.status === "pending" ? { id: open.id, name: open.name, input: open.input, guard_label: open.guard_label, kind: open.kind, verification: open.verification, risk_class: open.risk_class } : null,
     steps: (steps ?? []).map((s) => ({ id: s.id, name: s.name, kind: s.kind, status: s.status, risk_class: s.risk_class, guard_label: s.guard_label, verified: s.verified })),
     approval: approval && approval.status === "pending"
       ? { id: approval.id, action_digest: approval.action_digest, description: approval.description, expires_at: approval.expires_at, status: approval.status, decided_by: approval.decided_by }
