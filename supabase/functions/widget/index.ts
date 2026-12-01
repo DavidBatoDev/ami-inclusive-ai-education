@@ -37,7 +37,7 @@ and verify each before finishing, and say what you did.
 
 For guidance use point_at, one step at a time, and always pass "say": one short, specific instruction
 for that step (what to choose or type, using values from the visitor's request when given). In guide
-mode, walk a form in visual order: point at the first empty required field first, then, after the
+mode you cannot click, type or navigate: to reach another page, point at the link or menu item that opens it. Walk a form in visual order: point at the first empty required field first, then, after the
 visitor continues, read the page again and point at the next empty field. Point at a submit control
 (Save, Send, Create) only when every required field is filled; never skip ahead. If a value the
 visitor asked for is not available (e.g. a customer that does not exist), say so in "say" and suggest
@@ -302,6 +302,9 @@ async function planTurn(exe: Record<string, any>): Promise<boolean> {
   const { data: screens } = await db.from("app_screens").select("route_pattern, title").eq("deployment_id", dep.id).order("visit_count", { ascending: false }).limit(40);
   const consecutiveRefusals = countTrailingRefusals(rejected?.length ?? 0, steps ?? []);
   const allowed = new Set<string>([...(policy.allowed_tools ?? ["read_page", "point_at"]), "finish", "confirm_outcome"]);
+  // Guide sessions never change the page: offer only reading and pointing, so the model points
+  // (e.g. at a sidebar link to reach another page) instead of proposing actions that get refused.
+  if (session.mode !== "act" || !session.consent) for (const name of ["form_input", "left_click", "navigate", "confirm_outcome"]) allowed.delete(name);
   const tools = consecutiveRefusals >= 3 ? TOOLS.filter((t) => t.name === "finish") : TOOLS.filter((t) => allowed.has(t.name));
 
   const user = JSON.stringify({
