@@ -9,11 +9,11 @@ export const STYLES = `
 button, input, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 .pointer-ring {
-  position: fixed; z-index: 2147482999; pointer-events: none; border-radius: 10px;
+  position: fixed; z-index: 2147483001; pointer-events: none; border-radius: 10px;
   box-shadow: 0 0 0 3px #ffd93d, 0 0 0 4px #101a4a;
 }
 .pointer-cursor {
-  position: fixed; left: 0; top: 0; z-index: 2147482999; pointer-events: none;
+  position: fixed; left: 0; top: 0; z-index: 2147483001; pointer-events: none;
   filter: drop-shadow(0 2px 3px rgba(20,21,28,.25));
 }
 .pointer-bubble {

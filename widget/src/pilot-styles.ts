@@ -1,5 +1,5 @@
 /**
- * Visitor UI: a compact launcher pill and, when open, a floating stack anchored bottom-center
+ * Visitor UI: a compact launcher pill and, when open, a floating stack docked bottom-right (swapping to the left while it would cover a highlighted target)
  * (history/answer, error note, step card, status pill, command bar). Self-contained: never reads
  * the host site's CSS, fonts or custom properties. Ami palette inlined; dark mode follows the
  * visitor's system setting.
@@ -31,15 +31,20 @@ p { margin:0; }
 .launcher svg { height:28px;width:auto;flex:none; }
 
 /* Floating stack */
-.panel { position:fixed;left:50%;bottom:20px;z-index:2147483000;transform:translateX(-50%);width:min(560px,calc(100vw - 32px));max-height:calc(100dvh - 40px);display:flex;flex-direction:column;gap:8px;pointer-events:none; }
+.panel { position:fixed;right:20px;bottom:20px;left:auto;z-index:2147483000;width:380px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 40px);display:flex;flex-direction:column;gap:8px;background:transparent;pointer-events:none;padding:0;transition:transform 260ms cubic-bezier(.2,.7,.2,1); }
+.panel.left { transform:translateX(var(--swap,0px)); }
+.panel * { box-sizing:border-box;min-width:0; }
+.panel > :not(.pilot-controls) { max-width:100%; }
 .panel > * { pointer-events:auto;animation:ami-in 200ms ease-out both; }
-.panel > [hidden] { display:none !important; }
-.log,.card,.pill,.composer,.pilot-alert,.earlier { background:var(--bg);border:1px solid var(--line);box-shadow:var(--shadow); }
+.panel > [hidden],.history [hidden] { display:none !important; }
+.history,.card,.pill,.composer,.pilot-alert { background:var(--bg);border:1px solid var(--line);box-shadow:var(--shadow); }
 
 /* History + answer */
-.earlier { align-self:center;min-height:32px;padding:0 14px;border-radius:999px;color:var(--muted);font-size:12px;font-weight:600;box-shadow:var(--shadow-sm); }
-.earlier:hover { color:var(--ink); }
-.log { flex:0 0 auto;min-height:0;max-height:50vh;overflow-y:auto;overscroll-behavior:contain;border-radius:18px;padding:14px 18px; }
+.history { flex:0 1 auto;display:flex;flex-direction:column;min-height:0;max-height:45vh;border-radius:18px;overflow:hidden; }
+.earlier { align-self:flex-start;margin:10px 16px 0;min-height:24px;padding:0;border:0;background:none;color:var(--muted);font-size:12px;font-weight:600;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px; }
+.earlier:hover { color:var(--ink);text-decoration-color:var(--accent); }
+.log { flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:12px 16px 14px;overflow-wrap:anywhere; }
+.log.running .turn.current { display:none; }
 .turn.past { display:none; }
 .log.show-past .turn.past { display:block;padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid var(--line);opacity:.8; }
 .turn { display:flex;flex-direction:column;gap:8px; }
@@ -54,6 +59,7 @@ p { margin:0; }
 .pilot-sources { display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none; }
 .pilot-sources > li { max-width:100%; }
 .pilot-sources > li:has(> details[open]) { flex-basis:100%; }
+.chip { max-width:100%; }
 .chip > summary { list-style:none;display:inline-flex;align-items:center;gap:2px;max-width:100%;min-height:28px;padding:3px 10px;border-radius:999px;background:var(--well);border:1px solid var(--line);font-size:12px;cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis; }
 .chip > summary::-webkit-details-marker { display:none; }
 .chip > summary strong { font-weight:600;overflow:hidden;text-overflow:ellipsis; }
@@ -73,14 +79,14 @@ p { margin:0; }
 .pilot-alert:empty { display:none; }
 
 /* Step + consent cards */
-.pilot-controls { display:flex;flex-direction:column;gap:8px;min-height:0;max-height:55vh;margin:-8px -12px -12px;padding:8px 12px 12px;overflow-y:auto;overscroll-behavior:contain;pointer-events:auto; }
+.pilot-controls { display:flex;flex-direction:column;gap:8px;min-height:0;max-height:55vh;margin:-8px -12px -12px;padding:8px 12px 12px;overflow-y:auto;overflow-x:hidden;background:transparent;box-shadow:none;border:0;overscroll-behavior:contain;pointer-events:auto; }
 .pilot-controls:empty { display:none; }
 .pilot-controls .card { box-shadow:var(--shadow-sm); }
-.card { border-radius:18px;padding:16px 18px;display:flex;flex-direction:column;gap:8px;animation:ami-in 200ms ease-out both; }
+.card { border-radius:16px;padding:14px 16px;overflow-wrap:anywhere;display:flex;flex-direction:column;gap:8px;animation:ami-in 200ms ease-out both; }
 .card-kicker { color:var(--accent-ink);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase; }
 .card-title { font-size:15px;font-weight:700;letter-spacing:-.01em;line-height:1.4;overflow-wrap:anywhere; }
-.small,.hint { color:var(--muted);font-size:12.5px;line-height:1.55; }
-.say { font-size:17px;font-weight:700;line-height:1.4;letter-spacing:-.01em;overflow-wrap:anywhere; }
+.small,.hint { color:var(--muted);font-size:12.5px;line-height:1.5; }
+.say { font-size:15px;font-weight:600;line-height:1.45;letter-spacing:-.005em;overflow-wrap:anywhere; }
 .guide-footer { display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap; }
 .pilot-actions { display:flex;gap:8px;margin-top:6px; }
 .pilot-values { margin:0;padding:8px 12px;border-radius:10px;background:var(--well);font-size:13px; }
@@ -120,7 +126,7 @@ p { margin:0; }
 .icon-button:hover,.icon-button[aria-expanded="true"] { background:var(--well);color:var(--ink); }
 
 /* Status pill */
-.pill { display:flex;align-items:center;gap:12px;padding:10px 10px 10px 16px;border-radius:999px; }
+.pill { display:flex;align-items:center;gap:12px;min-height:52px;max-height:56px;padding:8px 8px 8px 16px;border-radius:999px; }
 .dot { position:relative;width:8px;height:8px;flex:none;border-radius:50%;background:var(--line); }
 .pill.running .dot,.pill[data-state="succeeded"] .dot { background:var(--accent); }
 .pill[data-state="failed"] .dot,.pill[data-state="needs_assistance"] .dot { background:var(--danger); }
@@ -133,7 +139,7 @@ p { margin:0; }
 .stop:hover { color:var(--ink);border-color:var(--muted); }
 
 /* Command bar */
-.composer { position:relative;display:flex;align-items:flex-end;gap:6px;padding:7px 7px 7px 10px;border-radius:24px;margin:0; }
+.composer { position:relative;display:flex;align-items:flex-end;gap:6px;min-height:52px;padding:8px 8px 8px 10px;border-radius:26px;margin:0; }
 .composer:focus-within { border-color:#C9CBD6; }
 .bar-mark { display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:50%;background:var(--well); }
 .bar-mark svg { height:24px;width:auto; }
@@ -155,12 +161,13 @@ p { margin:0; }
 @keyframes ami-pulse { from { transform:scale(1);opacity:.6; } to { transform:scale(2.8);opacity:0; } }
 
 @media (max-width:480px) {
-  .panel { left:12px;right:12px;bottom:12px;width:auto;transform:none; }
+  .panel,.panel.left { left:12px;right:12px;bottom:12px;width:auto;max-width:none;transform:none; }
   .launcher { right:12px;bottom:12px; }
   .modes { grid-template-columns:1fr; }
 }
 @media (prefers-reduced-motion: reduce) {
   .panel > *,.card,.menu { animation:none; }
+  .panel { transition:none; }
   .pill.running .dot::after { animation:none;display:none; }
   .launcher,.launcher:hover { transition:none;transform:none; }
 }

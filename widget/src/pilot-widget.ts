@@ -73,6 +73,8 @@ export class PilotWidget {
   private readonly launcher = el("button", "launcher");
   private readonly log = el("div", "log");
   private readonly earlier = el("button", "earlier");
+  private readonly history = el("div", "history");
+  private placeFrame = 0;
   private readonly pill = el("div", "pill");
   private readonly taskLine = el("p", "pill-task");
   private readonly status = el("p", "status");
@@ -311,7 +313,9 @@ export class PilotWidget {
       event.preventDefault();
       void this.submit();
     });
-    this.panel.append(this.earlier, this.log, this.alert, this.controls, this.pill, this.composer);
+    this.history.hidden = true;
+    this.history.append(this.earlier, this.log);
+    this.panel.append(this.history, this.alert, this.controls, this.pill, this.composer);
     this.panel.addEventListener("keydown", (event) => {
       if (event.key === "Escape") {
         if (!this.menu.hidden) {
@@ -326,6 +330,11 @@ export class PilotWidget {
       if (!this.menu.hidden && !event.composedPath().includes(menuWrap)) this.toggleMenu(false);
     });
     this.root.append(this.launcher, this.panel);
+    // Keep the stack off the highlighted target: dock right, swap left when they would overlap.
+    this.pointer.onTargetChange = () => this.schedulePlace();
+    window.addEventListener("scroll", () => this.schedulePlace(), { capture: true, passive: true });
+    window.addEventListener("resize", () => this.schedulePlace(), { passive: true });
+    new ResizeObserver(() => this.schedulePlace()).observe(this.panel);
     new MutationObserver(() => this.updatePill()).observe(this.status, {
       childList: true,
       characterData: true,
@@ -372,16 +381,53 @@ export class PilotWidget {
   }
   private updateEarlier() {
     const past = this.log.querySelectorAll(":scope > .turn.past").length;
+    // While a task runs, the pill (and step card) report it; its answer card appears when it ends.
+    const running = !!this.execution && !TERMINAL.has(this.execution.status);
+    this.log.classList.toggle("running", running);
     this.earlier.hidden = past === 0;
     this.earlier.textContent = this.log.classList.contains("show-past")
       ? "Hide earlier"
-      : `Earlier (${past})`;
+      : `Show ${past} earlier`;
     this.log.hidden = !this.log.childElementCount;
+    const current = this.log.querySelector(":scope > .turn.current");
+    this.history.hidden = running || (past === 0 && !current);
+    this.schedulePlace();
+  }
+  private schedulePlace() {
+    if (this.placeFrame) return;
+    this.placeFrame = requestAnimationFrame(() => {
+      this.placeFrame = 0;
+      this.place();
+    });
+  }
+  /** Swap the stack to the left edge while it would cover the highlighted target. */
+  private place() {
+    const target = this.pointer.targetRect();
+    if (!target || this.panel.hidden || window.innerWidth <= 480) {
+      this.panel.classList.remove("left");
+      return;
+    }
+    // Test against the right-docked position so the stack swaps back as soon as it fits.
+    const box = this.panel.getBoundingClientRect();
+    const width = box.width;
+    const right = window.innerWidth - 20;
+    const m = 12;
+    const overlaps =
+      target.left - m < right &&
+      target.right + m > right - width &&
+      target.top - m < box.bottom &&
+      target.bottom + m > box.top;
+    this.panel.style.setProperty(
+      "--swap",
+      `${-Math.max(0, document.documentElement.clientWidth - 40 - width)}px`,
+    );
+    this.panel.classList.toggle("left", overlaps);
   }
   private visibility() {
     // Ami follows the visitor's cursor while the panel is open.
     this.pointer.setCompanion(this.open);
     this.panel.hidden = !this.open;
+    this.schedulePlace();
     this.launcher.hidden = this.open;
     this.launcher.setAttribute("aria-expanded", String(this.open));
   }

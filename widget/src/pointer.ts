@@ -67,6 +67,14 @@ export class Pointer implements PointerView {
     this.loop();
   }
 
+  /** Called whenever the highlighted target is set or cleared. */
+  onTargetChange: (() => void) | null = null;
+
+  /** The highlighted target's viewport rect, or null when nothing is highlighted. */
+  targetRect(): DOMRect | null {
+    return this.target && this.target.isConnected ? this.target.getBoundingClientRect() : null;
+  }
+
   show(element: Element, label: string): void {
     this.target = element;
     element.scrollIntoView({ block: "center", behavior: "instant" });
@@ -75,6 +83,7 @@ export class Pointer implements PointerView {
     this.bubble.hidden = !label;
     this.watch(element);
     this.loop();
+    this.onTargetChange?.();
   }
 
   /** Detect the visitor completing the step on the highlighted control, without pressing Continue. */
@@ -133,6 +142,7 @@ export class Pointer implements PointerView {
     this.target = null;
     this.ring.hidden = true;
     this.bubble.hidden = true;
+    this.onTargetChange?.();
     if (!this.companion) {
       this.cursor.hidden = true;
       this.stop();
