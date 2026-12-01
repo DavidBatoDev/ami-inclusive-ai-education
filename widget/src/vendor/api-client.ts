@@ -129,6 +129,28 @@ export function createPilotClient(options: Options & { publicId: string; token?:
           ...(error ? { error } : {}),
         }),
       ),
+    /** Guide-mode progress: step_done is a cheap write; replan asks the model once for a new plan. */
+    guideStepDone: (session: string, id: string, index: number, version: number) =>
+      request(`${execution(session, id)}/guide`, z.object({ ok: z.boolean() }), "POST", {
+        event: "step_done",
+        index,
+        version,
+      }),
+    guideFinished: (session: string, id: string) =>
+      request(`${execution(session, id)}/guide`, pilotExecutionSchema, "POST", { event: "finished" }),
+    guideReplan: (
+      session: string,
+      id: string,
+      index: number,
+      version: number,
+      observation: PageObservation,
+    ) =>
+      request(`${execution(session, id)}/guide`, pilotExecutionSchema, "POST", {
+        event: "replan",
+        index,
+        version,
+        observation: pageObservationSchema.parse(observation),
+      }),
     decide: (
       session: string,
       id: string,

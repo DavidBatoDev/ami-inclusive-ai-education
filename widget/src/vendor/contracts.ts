@@ -81,6 +81,23 @@ export const pilotEventSchema = z.object({
   message: z.string(),
   created_at: date,
 });
+export const guideStepSchema = z.object({
+  ref: z.string().max(100).optional(),
+  target: z.object({
+    label: z.string().min(1).max(200),
+    role: z.string().max(32).optional(),
+    near: z.string().max(120).optional(),
+  }),
+  say: z.string().max(200),
+  value: z.string().max(500).optional(),
+});
+/** Guide mode: the answer plus every pointing step, walked on the page without further model calls. */
+export const guidePlanSchema = z.object({
+  message: z.string(),
+  steps: z.array(guideStepSchema).max(12),
+  version: z.number().int(),
+  index: z.number().int(),
+});
 export const pilotExecutionSchema = z.object({
   id,
   status: z.enum([
@@ -90,6 +107,7 @@ export const pilotExecutionSchema = z.object({
     "awaiting_surface",
     "verifying",
     "waiting_user",
+    "guiding",
     "succeeded",
     "failed",
     "cancelled",
@@ -103,6 +121,7 @@ export const pilotExecutionSchema = z.object({
   command: pilotCommandSchema.nullable().optional(),
   steps: z.array(pilotStepSchema).optional(),
   approval: pilotApprovalSchema.nullable().optional(),
+  guide: guidePlanSchema.nullable().optional(),
   deployment_id: id.optional(),
   session_id: id.optional(),
   created_at: date.optional(),
@@ -133,3 +152,5 @@ export type PilotExecution = z.infer<typeof pilotExecutionSchema>;
 export type PilotCommand = z.infer<typeof pilotCommandSchema>;
 export type PilotSession = z.infer<typeof pilotSessionSchema>;
 export type PilotStep = z.infer<typeof pilotStepSchema>;
+export type GuideStep = z.infer<typeof guideStepSchema>;
+export type GuidePlan = z.infer<typeof guidePlanSchema>;

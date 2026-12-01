@@ -31,6 +31,8 @@ export class Pointer implements PointerView {
   /** Called once when the visitor does the highlighted step themselves (fill, choose, click, navigate). */
   onDone: (() => void) | null = null;
   private unwatch: (() => void) | null = null;
+  /** The pending onDone call of the current target; a newly shown target cancels it. */
+  private doneTimer = 0;
 
   constructor(root: ShadowRoot) {
     this.cursor = document.createElement("div");
@@ -76,6 +78,7 @@ export class Pointer implements PointerView {
   }
 
   show(element: Element, label: string): void {
+    clearTimeout(this.doneTimer);
     this.target = element;
     element.scrollIntoView({ block: "center", behavior: "instant" });
     this.ring.hidden = false;
@@ -97,7 +100,7 @@ export class Pointer implements PointerView {
       fired = true;
       this.unwatch?.();
       // Let the page settle (re-render, validation) before the next observation is taken.
-      setTimeout(() => this.onDone?.(), 400);
+      this.doneTimer = window.setTimeout(() => this.onDone?.(), 400);
     };
     const field = element.closest("input, select, textarea") as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null
       ?? (element.querySelector("input, select, textarea") as HTMLInputElement | null);

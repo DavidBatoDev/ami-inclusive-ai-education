@@ -7,7 +7,7 @@ import type {
   SurfaceResult,
   TargetInfo,
 } from "./vendor/agent";
-import type { PageObservation, PilotCommand } from "./vendor/contracts";
+import type { GuideStep, PageObservation, PilotCommand } from "./vendor/contracts";
 import { isInteractive, isPassword, isSensitive, nameOf, roleOf } from "./accessible";
 
 /** The browser toolset's documented ceiling for one read. */
@@ -41,6 +41,19 @@ const CHARACTER_KEYS: Record<string, string> = {
 };
 
 class RefusedAction extends Error {}
+
+/** Case-insensitive, whitespace-collapsed, without required-field markers. */
+const normalize = (value: string): string =>
+  value.replace(/\s+/g, " ").trim().replace(/\s*[*:]+$/, "").trim().toLowerCase();
+const ROLE_GROUPS: string[][] = [
+  ["textbox", "searchbox"],
+  ["combobox", "listbox"],
+  ["link", "menuitem", "tab", "button"],
+  ["checkbox", "switch"],
+];
+/** Planned roles are hints: a textbox may be a searchbox, a link may render as a menu item. */
+const sameRole = (planned: string, actual: string): boolean =>
+  planned === actual || ROLE_GROUPS.some((group) => group.includes(planned) && group.includes(actual));
 
 type Target = { type: "ref"; ref: string } | { type: "coordinate"; x: number; y: number };
 
@@ -189,6 +202,99 @@ export class PageSurface implements Surface {
     if (url.href === this.window.location.href) return;
     // History-routed apps expose their router through ordinary link clicks; a full load is safe.
     this.window.location.assign(url.href);
+  }
+
+  /**
+   * Guide mode: the element a planned step names. A ref from the observation wins while it still
+   * resolves to a visible element; otherwise the best visible match for the step's label, filtered
+   * by role. While a modal dialog is open only its contents count (the rest of the page is inert).
+   */
+  findGuideTarget(step: GuideStep): Element | null {
+    if (step.ref) {
+      const element = this.tryResolve(step.ref);
+      if (element && this.isUsable(element) && this.isVisible(element) && this.labelScore(element, step.target.label) > 0)
+        return element;
+    }
+    const want = normalize(step.target.label);
+    if (!want) return null;
+    const scope = this.page.querySelector("dialog:modal") ?? this.page.body;
+    const near = normalize(step.target.near ?? "");
+    let best: { element: Element; score: number } | null = null;
+    for (const element of scope.querySelectorAll("*")) {
+      if (!isInteractive(element) || !this.isUsable(element) || !this.isVisible(element)) continue;
+      let score = this.labelScore(element, want);
+      if (!score) continue;
+      const roleMatches = !step.target.role || sameRole(step.target.role, roleOf(element));
+      // A wrong role only passes on an exact name (models sometimes call a nav button a link).
+      if (!roleMatches && score < 3) continue;
+      if (roleMatches) score += 2;
+      if (near && normalize(element.closest("form, dialog, section, fieldset, nav, aside, [role=dialog]")?.textContent ?? "").includes(near))
+        score += 1;
+      if (element.hasAttribute("disabled") || element.getAttribute("aria-disabled") === "true") score -= 1;
+      if (!best || score > best.score) best = { element, score };
+    }
+    return best?.element ?? null;
+  }
+
+  /** Waits (up to timeoutMs) for a planned step's target to appear, e.g. after navigation or a modal opens. */
+  waitForGuideTarget(step: GuideStep, timeoutMs = 3000, cancelled: () => boolean = () => false): Promise<Element | null> {
+    const found = this.findGuideTarget(step);
+    if (found || timeoutMs <= 0) return Promise.resolve(found);
+    return new Promise((resolve) => {
+      let frame = 0;
+      const finish = (element: Element | null) => {
+        observer.disconnect();
+        clearInterval(poll);
+        clearTimeout(timeout);
+        cancelAnimationFrame(frame);
+        resolve(element);
+      };
+      const check = () => {
+        if (cancelled()) return finish(null);
+        const element = this.findGuideTarget(step);
+        if (element) finish(element);
+      };
+      const observer = new MutationObserver(() => {
+        if (!frame) frame = requestAnimationFrame(() => { frame = 0; check(); });
+      });
+      observer.observe(this.page.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["open", "hidden", "class", "style", "aria-hidden"] });
+      const poll = setInterval(check, 250);
+      const timeout = setTimeout(() => finish(this.findGuideTarget(step)), timeoutMs);
+    });
+  }
+
+  /** 3: exact accessible name; 2: exact placeholder/label/text; 1: one contains the other. */
+  private labelScore(element: Element, label: string): number {
+    const want = normalize(label);
+    if (!want) return 0;
+    const name = normalize(nameOf(element));
+    if (name === want) return 3;
+    const others = [
+      element.getAttribute("placeholder"),
+      element.getAttribute("title"),
+      element.getAttribute("aria-label"),
+      element.textContent,
+    ].map((value) => normalize(value ?? ""));
+    if (others.includes(want)) return 2;
+    if ((name && name.includes(want)) || (name.length >= 3 && want.includes(name))) return 1;
+    // Planned labels for pages not seen yet are guesses: "Add customer" should find "New customer".
+    const canonical = (value: string) => value.replace(/^(\+\s*)?(add|new|create)\b/, "new").trim();
+    if (name && canonical(name) === canonical(want) && canonical(want) !== want.trim()) return 1;
+    return 0;
+  }
+
+  /** Is this field already set to the planned value (so the step can be skipped)? */
+  hasValue(element: Element, value: string): boolean {
+    const want = normalize(value);
+    if (!want) return false;
+    if (element instanceof HTMLSelectElement) {
+      const option = element.selectedOptions[0];
+      return !!option && (normalize(option.text) === want || normalize(option.value) === want);
+    }
+    if (element instanceof HTMLInputElement && ["checkbox", "radio"].includes(element.type)) return false;
+    if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)
+      return normalize(element.value) === want;
+    return false;
   }
 
   /** Point at a critical control without pressing it; the visitor decides. */

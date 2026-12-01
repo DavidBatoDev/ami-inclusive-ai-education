@@ -1,5 +1,6 @@
 import { createPilotClient, SaasApiError } from "./vendor/api-client";
 import type {
+  GuidePlan,
   PilotCommand,
   PilotExecution,
   PilotSession,
@@ -21,6 +22,15 @@ const TERMINAL = new Set([
   "declined",
   "handed_back",
 ]);
+/** Guide mode: the plan being walked on this page, and the step the visitor is on. */
+interface GuideWalk {
+  executionId: string;
+  plan: GuidePlan;
+  index: number;
+  /** The step index the pointer currently highlights (-1 while finding the next target). */
+  pointed: number;
+  token: number;
+}
 export interface VisitorIdentity {
   userId: string;
   userHash: string;
@@ -91,6 +101,8 @@ export class PilotWidget {
   private task = "";
   /** Mode preselected on the consent card (the menu's mode switch sets it). */
   private preferredMode: "guide" | "act" = "guide";
+  private walk: GuideWalk | null = null;
+  private walkToken = 0;
 
   constructor(config: PilotConfig, host: HTMLElement) {
     this.identity = config.identity ?? null;
@@ -100,7 +112,11 @@ export class PilotWidget {
     this.root.append(style);
     this.pointer = new Pointer(this.root);
     // The visitor did the highlighted step themselves: continue without waiting for the button.
-    this.pointer.onDone = () => { if (this.point) void this.completePoint(); };
+    this.pointer.onDone = () => {
+      if (this.walk) {
+        if (this.walk.pointed === this.walk.index) this.advanceGuide();
+      } else if (this.point) void this.completePoint();
+    };
     this.surface = new PageSurface(
       document,
       (node) => host === node || host.contains(node),
@@ -206,7 +222,7 @@ export class PilotWidget {
     // Our own dispatched step reports its result itself; observing now would race it.
     if (this.dispatching || this.working || this.busy) return;
     if (!this.session || !this.executionId || !this.execution) return;
-    if (TERMINAL.has(this.execution.status)) return;
+    if (TERMINAL.has(this.execution.status) || this.execution.status === "guiding") return;
     try {
       this.accept(
         await this.api.observe(this.session.session_id, this.executionId, this.surface.snapshot()),
@@ -460,6 +476,7 @@ export class PilotWidget {
         this.accept(await this.api.cancel(this.session.session_id, this.executionId));
       }
       clearTimeout(this.timer);
+      this.stopWalk();
       this.state.clear();
       this.surface.clearPoint();
       this.point = null;
@@ -490,6 +507,7 @@ export class PilotWidget {
   private failure(failure: unknown): string {
     if (failure instanceof SaasApiError && [401, 403].includes(failure.status)) {
       clearTimeout(this.timer);
+      this.stopWalk();
       this.state.clear();
       this.surface.clearPoint();
       this.session = null;
@@ -670,6 +688,7 @@ export class PilotWidget {
     }
     this.cancel.hidden = TERMINAL.has(execution.status);
     this.send.disabled = !TERMINAL.has(execution.status);
+    this.syncGuide();
   }
   private renderExecution() {
     const execution = this.execution;
@@ -681,6 +700,7 @@ export class PilotWidget {
       awaiting_surface: "Working on this page",
       verifying: "Checking the result",
       waiting_user: "Your turn",
+      guiding: "Guiding you",
       succeeded: "Done",
       failed: "Couldn’t finish this",
       cancelled: "Stopped",
@@ -829,6 +849,8 @@ export class PilotWidget {
       this.surface.clearPoint();
     }
     if (this.point && execution.command?.id === this.point.id) this.renderContinue();
+    if (this.walk && execution.status === "guiding" && this.walk.executionId === execution.id)
+      this.renderGuideStep();
   }
   private renderHandoff(command: PilotCommand) {
     if (this.handoff?.id !== command.id) {
@@ -918,7 +940,12 @@ export class PilotWidget {
   }
   private schedule() {
     clearTimeout(this.timer);
-    if (this.execution && !TERMINAL.has(this.execution.status))
+    // Only poll while the server is working; a guide plan is walked locally without polling.
+    if (
+      this.execution &&
+      !TERMINAL.has(this.execution.status) &&
+      this.execution.status !== "guiding"
+    )
       this.timer = setTimeout(() => void this.poll(), 1000);
   }
   private async poll() {
@@ -1064,7 +1091,7 @@ export class PilotWidget {
     await this.activity.idle(300, 4000);
     try {
       this.accept(await this.api.execution(this.session.session_id, this.executionId));
-      if (!TERMINAL.has(this.execution!.status))
+      if (!TERMINAL.has(this.execution!.status) && this.execution!.status !== "guiding")
         this.accept(
           await this.api.observe(
             this.session.session_id,
@@ -1080,6 +1107,7 @@ export class PilotWidget {
   private async cancelTask() {
     if (!this.session || !this.executionId || this.busy) return;
     this.busy = true;
+    this.stopWalk();
     this.surface.clearPoint();
     this.point = null;
     this.stopped.add(this.executionId);
@@ -1091,5 +1119,174 @@ export class PilotWidget {
     } finally {
       this.busy = false;
     }
+  }
+
+  // ---- guide mode: walk the stored plan on this page ------------------------------------------
+  private guideKey(executionId: string) {
+    return `ami.guide:${executionId}`;
+  }
+  private readGuideIndex(executionId: string, version: number): number {
+    try {
+      const value: unknown = JSON.parse(sessionStorage.getItem(this.guideKey(executionId)) ?? "null");
+      if (
+        value &&
+        typeof value === "object" &&
+        "version" in value &&
+        "index" in value &&
+        value.version === version &&
+        typeof value.index === "number" &&
+        Number.isInteger(value.index)
+      )
+        return value.index;
+    } catch {
+      /* optional storage: the server's index is used instead */
+    }
+    return 0;
+  }
+  private saveGuideIndex(executionId: string, version: number, index: number) {
+    try {
+      sessionStorage.setItem(this.guideKey(executionId), JSON.stringify({ version, index }));
+    } catch {
+      /* optional storage */
+    }
+  }
+  /** Starts (or resumes, after a reload) walking the execution's guide plan; stops when it ends. */
+  private syncGuide() {
+    const execution = this.execution;
+    if (!execution || execution.status !== "guiding" || !execution.guide) {
+      if (this.walk) this.stopWalk();
+      return;
+    }
+    const plan = execution.guide;
+    if (this.walk?.executionId === execution.id && this.walk.plan.version === plan.version) return;
+    this.stopWalk();
+    const index = Math.max(plan.index, this.readGuideIndex(execution.id, plan.version));
+    this.walk = { executionId: execution.id, plan, index, pointed: -1, token: ++this.walkToken };
+    void this.walkStep();
+  }
+  private stopWalk() {
+    if (!this.walk) return;
+    this.walk = null;
+    this.walkToken += 1;
+    this.surface.clearPoint();
+  }
+  private async walkStep(): Promise<void> {
+    const walk = this.walk;
+    if (!walk) return;
+    const live = () => this.walk?.token === walk.token;
+    if (walk.index >= walk.plan.steps.length) return this.finishGuide();
+    const step = walk.plan.steps[walk.index]!;
+    walk.pointed = -1;
+    this.renderGuideStep();
+    // After a navigation or a dialog opening, the target can take a moment to render. Meanwhile the
+    // ring must not stay on the previous step's target.
+    let element = this.surface.findGuideTarget(step);
+    if (!element) {
+      this.surface.clearPoint();
+      element = await this.surface.waitForGuideTarget(step, 3000, () => !live());
+    }
+    if (!live()) return;
+    if (!element) return this.replanGuide();
+    if (step.value && this.surface.hasValue(element, step.value)) return this.advanceGuide();
+    const hint =
+      step.value && !step.say.toLowerCase().includes(step.value.toLowerCase())
+        ? ` “${step.value}”`
+        : "";
+    walk.pointed = walk.index;
+    this.pointer.show(element, `${step.say}${hint}`);
+    // A click that loads a new page may unload before onDone fires: record the progress now.
+    if (!element.matches("input, select, textarea")) {
+      const index = walk.index;
+      element.addEventListener(
+        "click",
+        () => {
+          if (live() && walk.index === index)
+            this.saveGuideIndex(walk.executionId, walk.plan.version, index + 1);
+        },
+        { capture: true, once: true },
+      );
+    }
+  }
+  /** The visitor did the current step: report it in the background and point at the next one. */
+  private advanceGuide() {
+    const walk = this.walk;
+    if (!walk || !this.session) return;
+    const done = walk.index;
+    walk.index += 1;
+    walk.pointed = -1;
+    this.saveGuideIndex(walk.executionId, walk.plan.version, walk.index);
+    void this.api
+      .guideStepDone(this.session.session_id, walk.executionId, done, walk.plan.version)
+      .catch(() => undefined);
+    void this.walkStep();
+  }
+  private async finishGuide() {
+    const walk = this.walk;
+    if (!walk || !this.session) return;
+    this.walk = null;
+    this.walkToken += 1;
+    this.surface.clearPoint();
+    try {
+      sessionStorage.removeItem(this.guideKey(walk.executionId));
+    } catch {
+      /* optional storage */
+    }
+    try {
+      this.accept(await this.api.guideFinished(this.session.session_id, walk.executionId));
+    } catch (failure) {
+      this.setError(this.failure(failure));
+    }
+  }
+  /** A planned target isn't on this page: ask for a new plan from here (one model call). */
+  private async replanGuide() {
+    const walk = this.walk;
+    if (!walk || !this.session) return;
+    this.walk = null;
+    this.walkToken += 1;
+    this.surface.clearPoint();
+    this.controls.replaceChildren();
+    this.status.textContent = "Finding the next step…";
+    this.status.dataset.state = "planning";
+    try {
+      this.accept(
+        await this.api.guideReplan(
+          this.session.session_id,
+          walk.executionId,
+          walk.index,
+          walk.plan.version,
+          this.surface.snapshot(),
+        ),
+      );
+      this.schedule();
+    } catch (failure) {
+      this.setError(this.failure(failure));
+    }
+  }
+  private renderGuideStep() {
+    const walk = this.walk;
+    const step = walk?.plan.steps[walk.index];
+    if (!walk || !step) return;
+    const total = walk.plan.steps.length;
+    const label = `Step ${walk.index + 1} of ${total}`;
+    const card = el("div", "card step guide");
+    card.setAttribute("role", "group");
+    card.setAttribute("aria-label", "Current step");
+    card.append(el("p", "card-kicker", label));
+    if (walk.index === 0 && walk.plan.message) card.append(el("p", "small", walk.plan.message));
+    card.append(el("p", "say", step.say));
+    if (step.value) {
+      const values = el("dl", "pilot-values");
+      values.append(el("dt", "", "Value"), el("dd", "", step.value));
+      card.append(values);
+    }
+    const footer = el("div", "guide-footer");
+    footer.append(
+      el("p", "hint", "I’ll move on when you’ve done it"),
+      this.button("I’ve done this", "text-button", () => this.advanceGuide()),
+    );
+    card.append(footer);
+    this.controls.replaceChildren(card);
+    this.status.textContent = label;
+    this.status.dataset.state = "guiding";
   }
 }
