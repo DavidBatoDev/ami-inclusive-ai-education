@@ -15,7 +15,10 @@ const routes: [RegExp, string[], View, string][] = [
 
 export function navigate(path: string): void {
   if (path !== location.pathname + location.search) history.pushState(null, "", path);
-  render();
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+  if (doc.startViewTransition && !reduce) doc.startViewTransition(() => render());
+  else render();
 }
 
 export function render(): void {
@@ -34,11 +37,14 @@ export function render(): void {
       keys.forEach((k, i) => (params[k] = decodeURIComponent(m[i + 1])));
       document.title = `${title} - Ledgerly`;
       main.innerHTML = "";
+      main.classList.remove("page-enter");
+      void main.offsetWidth;
+      main.classList.add("page-enter");
       view(main, params);
       window.scrollTo(0, 0);
       return;
     }
   }
   document.title = "Not found - Ledgerly";
-  main.innerHTML = `<h1>Page not found</h1><p><a href="/dashboard" data-link>Back to dashboard</a></p>`;
+  main.innerHTML = `<div class="empty-state"><div class="empty-art">404</div><h1>Page not found</h1><p class="muted">The page you are looking for does not exist.</p><p><a class="btn btn-primary" href="/dashboard" data-link>Back to dashboard</a></p></div>`;
 }
