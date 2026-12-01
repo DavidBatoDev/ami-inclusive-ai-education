@@ -191,6 +191,13 @@ export class Pointer implements PointerView {
       this.y += (goalY - this.y) * ease;
     }
     this.cursor.style.transform = `translate(${Math.round(this.x)}px, ${Math.round(this.y)}px)`;
+    if (!this.bubble.hidden) {
+      // Keep the instruction on screen: flip it to the cursor's left/top near the viewport edges.
+      const w = this.bubble.offsetWidth;
+      const h = this.bubble.offsetHeight;
+      this.bubble.style.left = this.x + 22 + w > window.innerWidth - 8 ? `${-w - 6}px` : "22px";
+      this.bubble.style.top = this.y + 22 + h > window.innerHeight - 8 ? `${-h - 6}px` : "22px";
+    }
     const settled = Math.abs(goalX - this.x) < 0.5 && Math.abs(goalY - this.y) < 0.5;
     if (!settled || this.target) this.frame = requestAnimationFrame(this.loop);
   };
