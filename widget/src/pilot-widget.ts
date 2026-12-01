@@ -72,13 +72,23 @@ export class PilotWidget {
   private readonly panel = el("section", "panel");
   private readonly launcher = el("button", "launcher");
   private readonly log = el("div", "log");
+  private readonly earlier = el("button", "earlier");
+  private readonly pill = el("div", "pill");
+  private readonly taskLine = el("p", "pill-task");
   private readonly status = el("p", "status");
   private readonly controls = el("div", "pilot-controls");
   private readonly composer = el("form", "composer");
   private readonly input = el("textarea");
-  private readonly send = el("button", "primary", "Send");
+  private readonly send = el("button", "send");
+  private readonly menuButton = el("button", "icon-button");
+  private readonly menu = el("div", "menu");
+  private readonly modeItem = el("button", "menu-item");
   private readonly alert = el("p", "line error");
-  private readonly cancel = el("button", "ghost", "Cancel task");
+  private readonly cancel = el("button", "stop", "Stop");
+  /** The visitor's current request, shown as the status pill's task line. */
+  private task = "";
+  /** Mode preselected on the consent card (the menu's mode switch sets it). */
+  private preferredMode: "guide" | "act" = "guide";
 
   constructor(config: PilotConfig, host: HTMLElement) {
     this.identity = config.identity ?? null;
@@ -209,65 +219,164 @@ export class PilotWidget {
     this.launcher.type = "button";
     this.launcher.setAttribute("aria-label", "Open Ami website assistant");
     this.launcher.setAttribute("aria-controls", "ami-pilot-panel");
-    this.launcher.append(amiSvg("wave", 40));
+    this.launcher.append(amiSvg("wave", 28), el("span", "launcher-label", "Ask Ami"));
     this.launcher.addEventListener("click", () => {
       this.open = true;
       this.visibility();
       this.save();
-      this.input.focus();
+      this.focusStack();
     });
     this.panel.id = "ami-pilot-panel";
     this.panel.setAttribute("aria-label", "Ami website assistant");
-    const header = el("header", "header");
-    header.append(
-      el("span", "dot"),
-      el("h2", "title", "Ami"),
-      this.button("New session", "ghost", () => void this.newSession()),
-      this.button("Close", "ghost", () => {
-        this.open = false;
-        this.visibility();
-        this.save();
-        this.launcher.focus();
-      }),
-    );
+    // History: earlier turns stay collapsed above the current answer until asked for.
+    this.earlier.type = "button";
+    this.earlier.hidden = true;
+    this.earlier.setAttribute("aria-expanded", "false");
+    this.earlier.addEventListener("click", () => {
+      const expanded = !this.log.classList.contains("show-past");
+      this.log.classList.toggle("show-past", expanded);
+      this.earlier.setAttribute("aria-expanded", String(expanded));
+      this.updateEarlier();
+    });
     this.log.setAttribute("role", "log");
     this.log.setAttribute("aria-live", "polite");
     this.log.setAttribute("aria-relevant", "additions text");
+    this.log.hidden = true;
+    // Status pill: dot, bold task line, live status line, quiet Stop.
     this.status.setAttribute("role", "status");
+    const pillText = el("div", "pill-text");
+    pillText.append(this.taskLine, this.status);
+    this.cancel.type = "button";
+    this.cancel.hidden = true;
+    this.cancel.setAttribute("aria-label", "Stop this task");
+    this.cancel.addEventListener("click", () => void this.cancelTask());
+    this.pill.append(el("span", "dot"), pillText, this.cancel);
     this.alert.setAttribute("role", "alert");
     this.alert.classList.add("pilot-alert");
-    this.input.rows = 2;
+    // Command bar.
+    this.input.rows = 1;
     this.input.maxLength = 8000;
     this.input.required = true;
-    this.input.placeholder = "Ask about this website…";
+    this.input.placeholder = "Ask Ami or tell it what to do…";
     this.input.setAttribute("aria-label", "Your request");
+    const grow = () => {
+      this.input.style.height = "auto";
+      this.input.style.height = `${Math.min(this.input.scrollHeight, 132)}px`;
+    };
+    this.input.addEventListener("input", grow);
+    this.input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        this.composer.requestSubmit();
+      }
+    });
     this.send.type = "submit";
-    this.composer.append(this.input, this.send);
+    this.send.setAttribute("aria-label", "Send");
+    this.send.innerHTML =
+      '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 15.5V4.5M5 9.5l5-5 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    this.menuButton.type = "button";
+    this.menuButton.setAttribute("aria-label", "More options");
+    this.menuButton.setAttribute("aria-haspopup", "menu");
+    this.menuButton.setAttribute("aria-expanded", "false");
+    this.menuButton.setAttribute("aria-controls", "ami-pilot-menu");
+    this.menuButton.innerHTML =
+      '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="4.5" cy="10" r="1.6" fill="currentColor"/><circle cx="10" cy="10" r="1.6" fill="currentColor"/><circle cx="15.5" cy="10" r="1.6" fill="currentColor"/></svg>';
+    this.menuButton.addEventListener("click", () => this.toggleMenu(this.menu.hidden === true));
+    this.menu.id = "ami-pilot-menu";
+    this.menu.setAttribute("role", "menu");
+    this.menu.hidden = true;
+    this.modeItem.type = "button";
+    this.modeItem.setAttribute("role", "menuitem");
+    this.modeItem.addEventListener("click", () => {
+      this.toggleMenu(false);
+      this.switchMode();
+    });
+    const newItem = this.button("New session", "menu-item", () => {
+      this.toggleMenu(false);
+      void this.newSession();
+    });
+    const closeItem = this.button("Close", "menu-item", () => {
+      this.toggleMenu(false);
+      this.close();
+    });
+    newItem.setAttribute("role", "menuitem");
+    closeItem.setAttribute("role", "menuitem");
+    this.menu.append(newItem, this.modeItem, closeItem);
+    const mark = el("span", "bar-mark");
+    mark.append(amiSvg("idle", 26));
+    const menuWrap = el("div", "menu-wrap");
+    menuWrap.append(this.menuButton, this.menu);
+    this.composer.append(mark, this.input, this.send, menuWrap);
     this.composer.addEventListener("submit", (event) => {
       event.preventDefault();
       void this.submit();
     });
-    this.cancel.type = "button";
-    this.cancel.hidden = true;
-    this.cancel.addEventListener("click", () => void this.cancelTask());
-    this.panel.append(
-      header,
-      this.log,
-      this.status,
-      this.alert,
-      this.controls,
-      this.cancel,
-      this.composer,
-    );
+    this.panel.append(this.earlier, this.log, this.alert, this.controls, this.pill, this.composer);
     this.panel.addEventListener("keydown", (event) => {
       if (event.key === "Escape") {
-        this.open = false;
-        this.visibility();
-        this.save();
-        this.launcher.focus();
+        if (!this.menu.hidden) {
+          this.toggleMenu(false);
+          this.menuButton.focus();
+          return;
+        }
+        this.close();
       }
     });
+    this.root.addEventListener("click", (event) => {
+      if (!this.menu.hidden && !event.composedPath().includes(menuWrap)) this.toggleMenu(false);
+    });
     this.root.append(this.launcher, this.panel);
+    new MutationObserver(() => this.updatePill()).observe(this.status, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["data-state"],
+    });
+    this.updatePill();
+  }
+  private close() {
+    this.toggleMenu(false);
+    this.open = false;
+    this.visibility();
+    this.save();
+    this.launcher.focus();
+  }
+  private focusStack() {
+    if (!this.composer.hidden) this.input.focus();
+    else this.controls.querySelector<HTMLElement>("input,button")?.focus();
+  }
+  private toggleMenu(show: boolean) {
+    this.menu.hidden = !show;
+    this.menuButton.setAttribute("aria-expanded", String(show));
+    if (!show) return;
+    const mode = this.session?.mode ?? this.preferredMode;
+    this.modeItem.textContent = mode === "guide" ? "Switch to Do it for me" : "Switch to Guide me";
+    this.modeItem.disabled = mode === "guide" && !this.durable;
+    this.menu.querySelector<HTMLElement>(".menu-item")?.focus();
+  }
+  /** Mode is fixed per session, so switching re-runs the consent flow with the other mode chosen. */
+  private switchMode() {
+    const current = this.session?.mode ?? this.preferredMode;
+    this.preferredMode = current === "guide" ? "act" : "guide";
+    if (this.session) void this.newSession();
+    else this.renderConsent();
+  }
+  /** Shows the pill while there is something to report; the dot pulses while a task runs. */
+  private updatePill() {
+    const state = this.status.dataset.state ?? "";
+    this.pill.dataset.state = state;
+    this.pill.classList.toggle("running", state !== "" && !TERMINAL.has(state));
+    this.taskLine.textContent = this.task || (this.session ? "Ready when you are" : "Ami");
+    this.pill.hidden = !this.status.textContent;
+  }
+  private updateEarlier() {
+    const past = this.log.querySelectorAll(":scope > .turn.past").length;
+    this.earlier.hidden = past === 0;
+    this.earlier.textContent = this.log.classList.contains("show-past")
+      ? "Hide earlier"
+      : `Earlier (${past})`;
+    this.log.hidden = !this.log.childElementCount;
   }
   private visibility() {
     // Ami follows the visitor's cursor while the panel is open.
@@ -299,6 +408,9 @@ export class PilotWidget {
       this.pending = undefined;
       this.consumed = [];
       this.log.replaceChildren();
+      this.log.classList.remove("show-past");
+      this.task = "";
+      this.updateEarlier();
       this.setError("");
       this.cancel.hidden = true;
       this.send.disabled = false;
@@ -312,6 +424,7 @@ export class PilotWidget {
   }
   private setError(message: string) {
     this.alert.textContent = message;
+    this.alert.hidden = !message;
   }
   private failure(failure: unknown): string {
     if (failure instanceof SaasApiError && [401, 403].includes(failure.status)) {
@@ -334,30 +447,54 @@ export class PilotWidget {
     this.controls.replaceChildren();
     this.composer.hidden = !this.session;
     if (this.session) {
-      this.status.textContent = `${this.session.mode === "guide" ? "Guide mode" : "Action mode · you approve changes; final steps stay yours"} · session expires ${new Date(this.session.expires_at).toLocaleTimeString()}`;
+      this.status.textContent = `${this.session.mode === "guide" ? "Guide mode" : "Do it for me · you approve changes; final steps stay yours"} · session expires ${new Date(this.session.expires_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
       return;
     }
+    this.status.textContent = "";
     const card = el("div", "card consent");
+    card.setAttribute("role", "group");
+    card.setAttribute("aria-labelledby", "ami-consent-title");
+    const head = el("div", "card-head");
+    const mark = el("span", "card-mark");
+    mark.append(amiSvg("wave", 34));
+    const title = el("p", "card-title", "Hi, I’m Ami");
+    title.id = "ami-consent-title";
+    const dismiss = this.button("", "icon-button", () => this.close());
+    dismiss.setAttribute("aria-label", "Close assistant");
+    dismiss.innerHTML =
+      '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+    head.append(mark, title, dismiss);
     card.append(
-      el("p", "", "Your guide to this website"),
+      head,
       el(
         "p",
         "small",
-        "Ami uses published business knowledge and a redacted view of the current page. It cannot access private business knowledge, other tabs, or your passwords. AI answers can be mistaken; review sources and action details.",
+        "I answer from this business’s published knowledge and a redacted view of this page. I can’t see other tabs or your passwords, and I can be wrong, so check the sources.",
       ),
     );
-    const mode = el("select");
-    mode.setAttribute("aria-label", "Assistant mode");
-    for (const [value, label] of [
-      ["guide", "Guide me — I perform the steps"],
-      ["act", "Do it for me — I approve changes"],
-    ]) {
-      const option = el("option", "", label);
-      option.value = value!;
-      if (value === "act" && !this.durable) option.disabled = true;
-      mode.append(option);
+    const modes = el("fieldset", "modes");
+    modes.append(el("legend", "", "How should I help?"));
+    let selected: "guide" | "act" = this.preferredMode === "act" && this.durable ? "act" : "guide";
+    for (const [value, label, hint] of [
+      ["guide", "Guide me", "I point at each step and you do it."],
+      ["act", "Do it for me", "I do the steps; you approve changes."],
+    ] as const) {
+      const option = el("label", "mode");
+      const radio = el("input");
+      radio.type = "radio";
+      radio.name = "ami-mode";
+      radio.value = value;
+      radio.checked = value === selected;
+      if (value === "act" && !this.durable) radio.disabled = true;
+      radio.addEventListener("change", () => {
+        if (radio.checked) selected = value;
+      });
+      const text = el("span", "mode-text");
+      text.append(el("strong", "", label), el("span", "", hint));
+      option.append(radio, text);
+      modes.append(option);
     }
-    const label = el("label");
+    const label = el("label", "agree");
     const consent = el("input");
     consent.type = "checkbox";
     label.append(
@@ -365,19 +502,15 @@ export class PilotWidget {
       el(
         "span",
         "",
-        "I agree to share the pages I visit in this app with this business’s configured AI provider. In action mode I review changes before they are saved and press anything irreversible myself.",
+        "I agree to share the pages I visit in this app with this business’s configured AI provider. In Do it for me mode I review changes before they are saved and press anything irreversible myself.",
       ),
     );
-    const start = this.button(
-      "Start assistant",
-      "primary",
-      () => void this.start(mode.value as "guide" | "act", consent.checked),
-    );
+    const start = this.button("Start", "primary", () => void this.start(selected, consent.checked));
     start.disabled = true;
     consent.addEventListener("change", () => {
       start.disabled = !consent.checked;
     });
-    card.append(mode, label, start);
+    card.append(modes, label, start);
     this.controls.append(card);
   }
   private async start(mode: "guide" | "act", consent: boolean) {
@@ -399,11 +532,20 @@ export class PilotWidget {
         );
       }
       this.renderConsent();
+      if (this.session) this.input.focus();
     } catch (failure) {
       this.setError(this.failure(failure));
     } finally {
       this.busy = false;
     }
+  }
+  /** The turn the current execution renders into; earlier turns collapse into history. */
+  private currentTurn(): HTMLElement {
+    const existing = this.log.querySelector<HTMLElement>(":scope > .turn.current");
+    if (existing) return existing;
+    const turn = el("div", "turn current");
+    this.log.append(turn);
+    return turn;
   }
   private async submit() {
     if (this.busy || !this.session || (this.execution && !TERMINAL.has(this.execution.status)))
@@ -434,8 +576,15 @@ export class PilotWidget {
       this.pending = undefined;
       this.executionId = execution.id;
       this.save();
-      this.log.replaceChildren(el("p", "line user", message));
+      this.log.querySelectorAll(":scope > .turn.current").forEach((turn) => {
+        turn.classList.replace("current", "past");
+      });
+      this.log.classList.remove("show-past");
+      this.currentTurn().append(el("p", "line user", message));
+      this.task = message;
+      this.updateEarlier();
       this.input.value = "";
+      this.input.style.height = "";
       this.signature = "";
       this.accept(execution);
       this.schedule();
@@ -465,23 +614,24 @@ export class PilotWidget {
     const execution = this.execution;
     if (!execution) return;
     const labels: Record<PilotExecution["status"], string> = {
-      queued: "Getting started",
-      planning: "Working on your request",
-      waiting_approval: "Waiting for your approval",
-      awaiting_surface: "Ready on this page",
+      queued: "Getting started…",
+      planning: "Thinking…",
+      waiting_approval: "Needs your OK",
+      awaiting_surface: "Working on this page",
       verifying: "Checking the result",
-      waiting_user: "Your turn: press the highlighted control",
-      succeeded: "Completed",
-      failed: "Could not complete this request",
-      cancelled: "Cancelled",
+      waiting_user: "Your turn",
+      succeeded: "Done",
+      failed: "Couldn’t finish this",
+      cancelled: "Stopped",
       needs_assistance: "Please check the page",
       declined: "Not something I can do here",
       handed_back: "Left the final step to you",
     };
     this.status.textContent = labels[execution.status];
     this.status.dataset.state = execution.status;
-    this.log.querySelectorAll("[data-execution]").forEach((node) => node.remove());
-    const history = el("div");
+    const turn = this.currentTurn();
+    turn.querySelectorAll("[data-execution]").forEach((node) => node.remove());
+    const history = el("div", "answer");
     history.dataset.execution = "true";
     if (execution.summary) history.append(el("p", "line agent", execution.summary));
     if (execution.status === "needs_assistance")
@@ -511,10 +661,12 @@ export class PilotWidget {
       page_changed: "The page changed; planning from the new page.",
     };
     if (execution.events.length) {
-      const activity = el("details", "pilot-activity");
-      activity.append(el("summary", "", "Activity"));
+      const activity = el("details", "pilot-activity steps");
+      activity.append(el("summary", "", "Show steps"));
+      const list = el("ol", "steps-list");
       for (const event of execution.events.slice(-20))
-        activity.append(el("p", "line note", notes[event.type] ?? event.message));
+        list.append(el("li", "line note", notes[event.type] ?? event.message));
+      activity.append(list);
       history.append(activity);
     }
     if (execution.citations.length) {
@@ -522,7 +674,7 @@ export class PilotWidget {
       sources.setAttribute("aria-label", "Answer sources");
       for (const [index, source] of execution.citations.entries()) {
         const item = el("li");
-        const citation = el("details");
+        const citation = el("details", "chip");
         const heading = el("summary");
         heading.append(
           el("strong", "", `${index + 1}. ${source.title}`),
@@ -551,19 +703,24 @@ export class PilotWidget {
       }
       history.append(sources);
     }
-    this.log.append(history);
+    // Sources sit under the answer, steps last.
+    const steps = history.querySelector(":scope > .steps");
+    if (steps) history.append(steps);
+    if (history.childElementCount) turn.append(history);
+    this.updateEarlier();
     this.log.scrollTop = this.log.scrollHeight;
     this.controls.replaceChildren();
     if (execution.status === "waiting_approval" && execution.approval && execution.command) {
       const approval = execution.approval;
-      const card = el("div", "card");
+      const card = el("div", "card step approval");
       card.setAttribute("role", "group");
       card.setAttribute("aria-label", "Action approval");
       const command = execution.command;
       const target = command.guard_label ?? "this control";
       const description = command.name === "form_input" ? `Fill "${target}"` : `Click "${target}"`;
       card.append(
-        el("p", "", description),
+        el("p", "card-kicker", "Needs your OK"),
+        el("p", "card-title", description),
         el("p", "small", "Review this one change before Ami continues."),
       );
       if (command.name === "form_input") {
@@ -595,11 +752,11 @@ export class PilotWidget {
         ),
       );
       const actions = el("div", "pilot-actions");
-      const approve = this.button("Approve action", "primary", () => void this.decide("approve"));
+      const approve = this.button("Approve", "primary", () => void this.decide("approve"));
       approve.disabled = Date.parse(approval.expires_at) <= Date.now();
       actions.append(
         approve,
-        this.button("Reject action", "secondary", () => void this.decide("reject")),
+        this.button("Not now", "secondary", () => void this.decide("reject")),
       );
       card.append(actions);
       this.controls.append(card);
@@ -618,11 +775,12 @@ export class PilotWidget {
       this.surface.showHandoff(command);
     }
     const target = command.guard_label ?? "the highlighted control";
-    const card = el("div", "card");
+    const card = el("div", "card step handoff");
     card.setAttribute("role", "group");
     card.setAttribute("aria-label", "Final step");
     card.append(
-      el("p", "", `Press “${target}” when you’re ready.`),
+      el("p", "card-kicker", "Your turn"),
+      el("p", "card-title", `This one is yours — press “${target}” when ready.`),
       el(
         "p",
         "small",
@@ -631,7 +789,7 @@ export class PilotWidget {
     );
     const actions = el("div", "pilot-actions");
     actions.append(
-      this.button("I pressed it", "primary", () => void this.settleHandoff(command)),
+      this.button("Done", "primary", () => void this.settleHandoff(command)),
       this.button("Skip", "secondary", () => void this.settleHandoff(command)),
     );
     card.append(actions);
@@ -658,14 +816,22 @@ export class PilotWidget {
     }
   }
   private renderContinue() {
-    const card = el("div", "card");
+    const card = el("div", "card step guide");
+    card.setAttribute("role", "group");
+    card.setAttribute("aria-label", "Current step");
     const say = typeof this.point?.input?.say === "string" ? this.point.input.say.trim() : "";
+    const footer = el("div", "guide-footer");
+    footer.append(
+      el("p", "hint", "I’ll continue when you’ve done it"),
+      this.button("I’ve done this", "text-button", () => void this.completePoint()),
+    );
     card.append(
-      el("p", "", say || "Follow the highlighted step on the page, then continue."),
-      ...(say ? [el("p", "hint", "Do this on the page, then continue.")] : []),
-      this.button("I’ve completed this step", "primary", () => void this.completePoint()),
+      el("p", "card-kicker", "Your turn"),
+      el("p", "say", say || "Follow the highlighted step on the page."),
+      footer,
     );
     this.controls.replaceChildren(card);
+    this.status.textContent = "Your turn";
   }
   private async decide(decision: "approve" | "reject") {
     const execution = this.execution;
