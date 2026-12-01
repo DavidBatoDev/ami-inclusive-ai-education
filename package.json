@@ -3,7 +3,9 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "concurrently -n ami,saas -c magenta,cyan \"vite\" \"npm --prefix demo-saas run dev\"",
+    "dev:ami": "vite",
+    "dev:saas": "npm --prefix demo-saas run dev",
     "build": "tsc && vite build",
     "preview": "vite preview --port 3917",
     "test": "vitest run --passWithNoTests",
@@ -29,6 +31,7 @@
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^6.0.2",
+    "concurrently": "^10.0.7",
     "tailwindcss": "^4.3.3",
     "typescript": "~6.0.3",
     "vite": "^8.0.16",

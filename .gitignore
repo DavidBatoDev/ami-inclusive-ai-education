@@ -7,3 +7,6 @@ widget/dist/
 site/
 supabase/.temp/
 *.log
+demo-saas/.env
+demo-saas/dist/
+demo-saas/node_modules/
