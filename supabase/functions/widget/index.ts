@@ -561,7 +561,9 @@ async function view(id: string) {
     db.from("execution_events").select("id, type, message, created_at").eq("execution_id", id).order("created_at"),
     db.from("execution_approvals").select("*").eq("execution_id", id).order("created_at"),
   ]);
-  const open = (steps ?? []).find((s) => s.status === "pending");
+  // A claimed point step stays the current command until the visitor presses Continue (the widget
+  // only shows its "continue" card while the server still reports that command).
+  const open = (steps ?? []).find((s) => s.status === "pending") ?? (steps ?? []).find((s) => s.status === "claimed" && s.kind === "point");
   const approval = open ? (approvals ?? []).find((a) => a.step_id === open.id) : null;
   const dispatchable = open && (open.kind !== "action" || approval?.status === "approved");
   return {

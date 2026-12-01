@@ -198,6 +198,8 @@ async function openai(key: string, call: ModelCall): Promise<ModelResult> {
       parallel_tool_calls: false,
       store: false,
       max_output_tokens: call.maxOutputTokens ?? 2048,
+      // Low reasoning effort keeps each planning turn fast (reasoning models only; others reject it).
+      ...(/^(o\d|gpt-5|gpt-6)/.test(call.model) ? { reasoning: { effort: Deno.env.get("MODEL_REASONING_EFFORT") ?? "low" } } : {}),
       ...(call.temperature !== undefined ? { temperature: call.temperature } : {}),
       prompt_cache_key: `org-${(await hash(call.orgId)).slice(0, 16)}`,
     }),
