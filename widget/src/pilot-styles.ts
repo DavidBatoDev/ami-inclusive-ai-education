@@ -150,6 +150,11 @@ p { margin:0; }
 .send { display:grid;place-items:center;width:34px;height:34px;flex:none;padding:0;border:0;border-radius:50%;background:var(--ink);color:var(--on-ink);transition:background-color 160ms; }
 .send:hover:not(:disabled) { background:var(--accent);color:#ffffff; }
 .send:disabled { background:var(--well);color:var(--muted);cursor:not-allowed; }
+.mic { width:34px;height:34px;touch-action:none;user-select:none;-webkit-user-select:none;transition:background-color 160ms,color 160ms; }
+.mic[hidden] { display:none; }
+.mic[aria-pressed="true"],.mic[aria-pressed="true"]:hover { background:var(--accent);color:#ffffff; }
+.composer.listening,.composer.listening:has(textarea:focus-visible) { border-color:var(--accent);box-shadow:var(--shadow),0 0 0 1px var(--accent); }
+.composer.listening::after { content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;box-shadow:0 0 0 2px var(--accent);animation:ami-listen 1.4s ease-out infinite; }
 .menu-wrap { position:relative;flex:none; }
 .menu-wrap .icon-button { width:34px;height:34px; }
 .menu { position:absolute;right:0;bottom:calc(100% + 10px);min-width:210px;padding:6px;border:1px solid var(--line);border-radius:14px;background:var(--bg);box-shadow:var(--shadow);display:flex;flex-direction:column;animation:ami-in 160ms ease-out both; }
@@ -158,6 +163,7 @@ p { margin:0; }
 .menu-item:disabled { color:var(--muted);cursor:not-allowed; }
 
 @keyframes ami-in { from { opacity:0;transform:translateY(6px); } to { opacity:1;transform:none; } }
+@keyframes ami-listen { from { box-shadow:0 0 0 1px var(--accent);opacity:1; } to { box-shadow:0 0 0 8px var(--accent);opacity:0; } }
 @keyframes ami-pulse { from { transform:scale(1);opacity:.6; } to { transform:scale(2.8);opacity:0; } }
 
 @media (max-width:480px) {
@@ -167,6 +173,7 @@ p { margin:0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .panel > *,.card,.menu { animation:none; }
+  .composer.listening::after { animation:none;box-shadow:0 0 0 2px var(--accent); }
   .panel { transition:none; }
   .pill.running .dot::after { animation:none;display:none; }
   .launcher,.launcher:hover { transition:none;transform:none; }

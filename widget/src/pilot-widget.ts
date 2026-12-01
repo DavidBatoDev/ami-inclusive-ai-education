@@ -50,6 +50,45 @@ const el = <K extends keyof HTMLElementTagNameMap>(
   element.textContent = text;
   return element;
 };
+/** Minimal Web Speech API surface (not in the DOM lib). */
+interface SpeechAlternativeLike {
+  readonly transcript: string;
+}
+interface SpeechResultLike {
+  readonly isFinal: boolean;
+  readonly length: number;
+  readonly [index: number]: SpeechAlternativeLike;
+}
+interface SpeechResultEventLike extends Event {
+  readonly resultIndex: number;
+  readonly results: { readonly length: number; readonly [index: number]: SpeechResultLike };
+}
+interface SpeechErrorEventLike extends Event {
+  readonly error: string;
+}
+interface SpeechRecognitionLike {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onresult: ((event: SpeechResultEventLike) => void) | null;
+  onerror: ((event: SpeechErrorEventLike) => void) | null;
+  onend: (() => void) | null;
+  start(): void;
+  stop(): void;
+  abort(): void;
+}
+type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
+const speechRecognition = (): SpeechRecognitionCtor | null => {
+  const scope = window as unknown as {
+    SpeechRecognition?: SpeechRecognitionCtor;
+    webkitSpeechRecognition?: SpeechRecognitionCtor;
+  };
+  return scope.SpeechRecognition ?? scope.webkitSpeechRecognition ?? null;
+};
+const PLACEHOLDER = "Ask Ami or tell it what to do…";
+const TALK_HINT = "Hold Ctrl+Space to talk";
+/** A press on the mic shorter than this toggles listening instead of push-to-talk. */
+const TAP_MS = 250;
 const errorText = (failure: unknown) =>
   failure instanceof Error ? failure.message : "The assistant is temporarily unavailable.";
 
@@ -92,6 +131,13 @@ export class PilotWidget {
   private readonly composer = el("form", "composer");
   private readonly input = el("textarea");
   private readonly send = el("button", "send");
+  private readonly mic = el("button", "icon-button mic");
+  private readonly Speech = speechRecognition();
+  private recognition: SpeechRecognitionLike | null = null;
+  /** How listening was started: the shortcut, the mic held/tapped, or not listening. */
+  private listening: "key" | "pointer" | null = null;
+  private heard = { base: "", final: "", interim: "" };
+  private submitHeard = false;
   private readonly menuButton = el("button", "icon-button");
   private readonly menu = el("div", "menu");
   private readonly modeItem = el("button", "menu-item");
@@ -160,7 +206,7 @@ export class PilotWidget {
       publicId: config.publicId,
       token: () => this.session?.token ?? "",
     });
-    this.build();
+    this.build(host);
     this.visibility();
     this.renderConsent();
     if (this.pending) this.input.value = this.pending.message;
@@ -248,7 +294,7 @@ export class PilotWidget {
     button.addEventListener("click", run);
     return button;
   }
-  private build() {
+  private build(host: HTMLElement) {
     this.launcher.type = "button";
     this.launcher.setAttribute("aria-label", "Open Ami website assistant");
     this.launcher.setAttribute("aria-controls", "ami-pilot-panel");
@@ -290,7 +336,7 @@ export class PilotWidget {
     this.input.rows = 1;
     this.input.maxLength = 8000;
     this.input.required = true;
-    this.input.placeholder = "Ask Ami or tell it what to do…";
+    this.input.placeholder = PLACEHOLDER;
     this.input.setAttribute("aria-label", "Your request");
     const grow = () => {
       this.input.style.height = "auto";
@@ -339,7 +385,8 @@ export class PilotWidget {
     mark.append(amiSvg("idle", 26));
     const menuWrap = el("div", "menu-wrap");
     menuWrap.append(this.menuButton, this.menu);
-    this.composer.append(mark, this.input, this.send, menuWrap);
+    this.buildMic(host);
+    this.composer.append(mark, this.input, this.mic, this.send, menuWrap);
     this.composer.addEventListener("submit", (event) => {
       event.preventDefault();
       void this.submit();
@@ -376,11 +423,178 @@ export class PilotWidget {
     this.updatePill();
   }
   private close() {
+    this.stopListening(false);
     this.toggleMenu(false);
     this.open = false;
     this.visibility();
     this.save();
     this.launcher.focus();
+  }
+  // ---- push-to-talk: hold Ctrl+Space or the mic to dictate a request ---------------------------
+  private buildMic(host: HTMLElement) {
+    this.mic.type = "button";
+    this.mic.setAttribute("aria-label", "Hold to talk");
+    this.mic.setAttribute("aria-pressed", "false");
+    this.mic.title = "Hold to talk (Ctrl+Space)";
+    this.mic.innerHTML =
+      '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+    if (!this.Speech) {
+      this.mic.hidden = true;
+      return;
+    }
+    this.input.title = TALK_HINT;
+    let downAt = 0;
+    let wasListening = false;
+    this.mic.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      downAt = performance.now();
+      wasListening = this.listening !== null;
+      if (!wasListening) this.startListening("pointer");
+      try {
+        this.mic.setPointerCapture(event.pointerId);
+      } catch {
+        /* capture is best-effort */
+      }
+    });
+    this.mic.addEventListener("pointerup", () => {
+      if (!downAt) return;
+      const held = performance.now() - downAt >= TAP_MS;
+      downAt = 0;
+      // A tap turns listening on; the next tap (or releasing a hold) sends.
+      if (wasListening || held) this.stopListening(true);
+    });
+    this.mic.addEventListener("pointercancel", () => {
+      downAt = 0;
+      this.stopListening(false);
+    });
+    // Keyboard activation of the focused mic toggles listening.
+    this.mic.addEventListener("click", (event) => {
+      if (event.detail !== 0) return;
+      if (this.listening) this.stopListening(true);
+      else this.startListening("pointer");
+    });
+    const keydown = (event: KeyboardEvent) => {
+      if (!host.isConnected) return detach();
+      if (event.key === "Escape" && this.listening) {
+        this.stopListening(false);
+        return;
+      }
+      if (!event.ctrlKey || event.code !== "Space") return;
+      event.preventDefault();
+      if (event.repeat || this.listening) return;
+      this.startListening("key");
+    };
+    const keyup = (event: KeyboardEvent) => {
+      if (!host.isConnected) return detach();
+      if (this.listening !== "key") return;
+      if (event.code === "Space" || event.key === "Control") {
+        event.preventDefault();
+        this.stopListening(true);
+      }
+    };
+    // Releasing the keys outside the page never sends keyup: send what was heard.
+    const blur = () => {
+      if (this.listening === "key") this.stopListening(true);
+    };
+    const detach = () => {
+      this.stopListening(false);
+      removeEventListener("keydown", keydown, true);
+      removeEventListener("keyup", keyup, true);
+      removeEventListener("blur", blur);
+    };
+    addEventListener("keydown", keydown, true);
+    addEventListener("keyup", keyup, true);
+    addEventListener("blur", blur);
+  }
+  private startListening(source: "key" | "pointer") {
+    if (!this.Speech || this.listening) return;
+    if (!this.open) {
+      this.open = true;
+      this.visibility();
+      this.save();
+    }
+    // Before consent there is nothing to send to: opening the panel shows the consent card.
+    if (this.composer.hidden || this.send.disabled || this.busy) return;
+    const recognition = new this.Speech();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = document.documentElement.lang || navigator.language;
+    this.heard = { base: this.input.value.trim(), final: "", interim: "" };
+    this.submitHeard = false;
+    recognition.onresult = (event) => {
+      if (this.recognition !== recognition) return;
+      let final = "";
+      let interim = "";
+      for (let index = 0; index < event.results.length; index += 1) {
+        const result = event.results[index]!;
+        const text = result[0]?.transcript ?? "";
+        if (result.isFinal) final += text;
+        else interim += text;
+      }
+      this.heard.final = final;
+      this.heard.interim = interim;
+      this.showHeard();
+    };
+    recognition.onerror = (event) => {
+      if (this.recognition !== recognition) return;
+      if (event.error === "not-allowed" || event.error === "service-not-allowed")
+        this.setError("Microphone access was blocked. Allow it in your browser to talk to Ami.");
+      // no-speech, aborted and network errors reset quietly.
+      this.submitHeard = false;
+      this.endListening();
+    };
+    recognition.onend = () => {
+      if (this.recognition !== recognition) return;
+      this.endListening();
+    };
+    try {
+      recognition.start();
+    } catch {
+      return;
+    }
+    this.recognition = recognition;
+    this.listening = source;
+    this.setListeningUi(true);
+    this.input.focus();
+  }
+  /** Stops listening; with `send`, submits what was heard once the recognizer delivers its last words. */
+  private stopListening(send: boolean) {
+    const recognition = this.recognition;
+    if (!recognition) return;
+    this.submitHeard = send;
+    this.setListeningUi(false);
+    try {
+      if (send) recognition.stop();
+      else recognition.abort();
+    } catch {
+      this.endListening();
+      return;
+    }
+    if (!send) this.endListening();
+  }
+  private endListening() {
+    if (!this.recognition) return;
+    this.recognition = null;
+    this.listening = null;
+    this.setListeningUi(false);
+    const spoken = `${this.heard.final}${this.heard.interim}`.trim();
+    const send = this.submitHeard && spoken !== "";
+    this.submitHeard = false;
+    this.heard.final = send ? spoken : "";
+    this.heard.interim = "";
+    this.showHeard();
+    if (send) this.composer.requestSubmit();
+  }
+  private showHeard() {
+    const spoken = `${this.heard.final}${this.heard.interim}`.trim();
+    this.input.value = [this.heard.base, spoken].filter(Boolean).join(" ");
+    this.input.dispatchEvent(new Event("input"));
+  }
+  private setListeningUi(on: boolean) {
+    this.composer.classList.toggle("listening", on);
+    this.mic.setAttribute("aria-pressed", String(on));
+    this.input.placeholder = on ? "Listening… release to send" : PLACEHOLDER;
   }
   private focusStack() {
     if (!this.composer.hidden) this.input.focus();
