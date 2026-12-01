@@ -2,7 +2,7 @@
 // Paths (relative to this function). The widget script itself (ami.js) is served by the dashboard host.
 //   POST /api/public/v1/deployments/:public_id/sessions
 //   POST .../sessions/:sid/tasks
-//   POST .../sessions/:sid/executions/:eid/{poll|cancel|observe}
+//   POST .../sessions/:sid/executions/:eid/{poll|cancel|observe|guide}
 //   POST .../sessions/:sid/executions/:eid/commands/:cid/{claim|result}
 //   POST .../sessions/:sid/executions/:eid/handoff/:cid
 //   POST .../sessions/:sid/executions/:eid/approvals/:aid
@@ -35,13 +35,22 @@ than one record and nothing decides between them, change nothing and finish with
 "answered", asking which one and naming the candidates. When a request has several parts, complete
 and verify each before finishing, and say what you did.
 
-For guidance use point_at, one step at a time, and always pass "say": one short, specific instruction
-for that step (what to choose or type, using values from the visitor's request when given). In guide
-mode you cannot click, type or navigate: to reach another page, point at the link or menu item that opens it. Walk a form in visual order: point at the first empty required field first, then, after the
-visitor continues, read the page again and point at the next empty field. Point at a submit control
-(Save, Send, Create) only when every required field is filled; never skip ahead. If a value the
-visitor asked for is not available (e.g. a customer that does not exist), say so in "say" and suggest
-the closest option or how to add it. To change the page propose form_input, left_click or navigate with
+In guide mode you cannot click, type or navigate: you plan, and the visitor does each step. Call
+guide_plan once with a short answer in "message" and the whole ordered path the visitor will follow,
+across pages. Example for adding a record: the sidebar or menu link that opens the right page, then
+the button that opens the form (e.g. "New customer"), then each field the request needs in visual
+order (required fields, plus any the visitor gave a value for), then the submit control (Save,
+Create) as the final step only. Name every target by its exact visible label (link or button text,
+field label or placeholder) and its role; pass ref only for targets in the current observation.
+Targets on pages not observed yet are found by label on the visitor's page, so use the labels the
+app_map, the page and the app's conventions indicate. Each step's "say" is one short, specific
+instruction; put the value to type or choose in "value" when the visitor gave one (never for
+passwords, payment or identity fields). If a value the visitor asked for is not available (e.g. a
+customer that does not exist), say so in "message" and plan how to add it, or use finish. When
+guide_progress is present, the earlier plan stalled because a target was not found on the current
+page: plan the remaining path from this page and do not repeat steps already done. Use finish for a
+plain answer with nothing to point at. For point_at (outside guide mode), always pass "say".
+To change the page propose form_input, left_click or navigate with
 the intent of the step and an independently observable expected outcome, never the action's own
 ok status. Declare intent honestly: navigate/open/filter/fill for steps that change nothing
 durable, submit/save for steps that save, create, edit, comment or add a note, irreversible
@@ -100,6 +109,9 @@ const ref = { type: "string", minLength: 1, maxLength: 100 };
 const intent = { type: "string", enum: ["navigate", "open", "filter", "fill", "submit", "save", "irreversible"] };
 const VERIFICATION = { type: "object", additionalProperties: false, required: ["kind", "value"],
   properties: { kind: { type: "string", enum: ["text_present", "value_equals", "url_equals"] }, value: { type: "string", minLength: 1, maxLength: 5000 }, target_ref: { type: "string", maxLength: 100 } } };
+const MAX_GUIDE_STEPS = 12;
+const MAX_GUIDE_VERSIONS = 6;
+const GUIDE_ROLES = ["link", "button", "textbox", "combobox", "checkbox", "radio", "switch", "tab", "menuitem", "option", "searchbox"];
 const def = (name: string, description: string, properties: Record<string, unknown>, required: string[]): Tool =>
   ({ name, description, parameters: { type: "object", additionalProperties: false, properties, required } });
 const TOOLS: Tool[] = [
@@ -108,6 +120,20 @@ const TOOLS: Tool[] = [
   def("form_input", "Fill an ordinary non-sensitive field.", { ref, text: { type: "string", maxLength: 5000 }, intent, verification: VERIFICATION }, ["ref", "text", "verification"]),
   def("left_click", "Click a page target.", { ref, intent, verification: VERIFICATION }, ["ref", "verification"]),
   def("navigate", "Open another page of this same-origin app by path, e.g. /settings/team.", { path: { type: "string", minLength: 1, maxLength: 500 }, intent, verification: VERIFICATION }, ["path", "verification"]),
+  def("guide_plan", "Guide mode: answer the visitor and plan their whole path as ordered pointing steps, in one call. The visitor's page walks the steps without calling you again unless a target can't be found.", {
+    message: { type: "string", minLength: 1, maxLength: 2000, description: "Short answer or intro shown to the visitor." },
+    steps: { type: "array", minItems: 1, maxItems: MAX_GUIDE_STEPS, items: { type: "object", additionalProperties: false, required: ["target", "say"], properties: {
+      ref: { type: "string", maxLength: 100, description: "Only for a target in the current observation." },
+      target: { type: "object", additionalProperties: false, required: ["label"], properties: {
+        label: { type: "string", minLength: 1, maxLength: 200, description: "Exact visible text, field label, placeholder or accessible name." },
+        role: { type: "string", enum: GUIDE_ROLES },
+        near: { type: "string", maxLength: 120, description: "Optional context, e.g. a section, dialog or form title." },
+      } },
+      say: { type: "string", minLength: 1, maxLength: 200, description: "One short instruction for this step." },
+      value: { type: "string", maxLength: 500, description: "Value to type or choose, taken from the visitor's request." },
+    } } },
+    citation_ids: { type: "array", items: { type: "string" }, maxItems: 12 },
+  }, ["message", "steps"]),
   def("confirm_outcome", "Confirm an action whose predicted outcome was not observed, using a different change that is visible now and was not visible before that action. Never repeats it.", { verification: VERIFICATION }, ["verification"]),
   def("finish", "Return a grounded answer, the verified task outcome, or a reasoned decline.", {
     answer: { type: "string", minLength: 1, maxLength: 12000 },
@@ -174,6 +200,7 @@ async function route(req: Request, publicId: string, rest: string, b: Record<str
     if (exe.status === "awaiting_surface" || exe.status === "planning") await advance(exe.id);
     return view(exe.id);
   }
+  if (op === "/guide") return guide(exe, session, b);
   let mm = /^\/approvals\/([^/]+)$/.exec(op);
   if (mm) return decide(exe, mm[1], b);
   mm = /^\/commands\/([^/]+)\/(claim|result)$/.exec(op);
@@ -240,17 +267,18 @@ async function createTask(dep: Record<string, any>, session: Record<string, any>
   const key = String(b.idempotency_key ?? "").slice(0, 80);
   const message = String(b.message ?? "").trim();
   if (!key || !message || message.length > 8000) throw new HttpError(400, "Ask something (up to 8,000 characters)");
-  const existing = await db.from("executions").select("id").eq("session_id", session.id).eq("idempotency_key", key).maybeSingle();
-  if (existing.data) return view(existing.data.id);
   const observation = checkObservation(b.observation, session.origin);
-
-  const { count: perSession } = await db.from("executions").select("id", { count: "exact", head: true }).eq("session_id", session.id);
-  if ((perSession ?? 0) >= 20) throw new HttpError(429, "This conversation is full. Start a new one.");
-  const { count: live } = await db.from("executions").select("id", { count: "exact", head: true })
-    .eq("org_id", dep.org_id).not("status", "in", `(${[...TERMINAL].join(",")})`);
-  if ((live ?? 0) >= 10) throw new HttpError(429, "The assistant is busy. Try again shortly.");
   const day = new Date().toISOString().slice(0, 10);
-  const { data: usage } = await db.from("visitor_daily_usage").select("runs").eq("deployment_id", dep.id).eq("visitor_key", session.visitor_key).eq("day", day).maybeSingle();
+  const [existing, { count: perSession }, { count: live }, { data: usage }] = await Promise.all([
+    db.from("executions").select("id").eq("session_id", session.id).eq("idempotency_key", key).maybeSingle(),
+    db.from("executions").select("id", { count: "exact", head: true }).eq("session_id", session.id),
+    db.from("executions").select("id", { count: "exact", head: true })
+      .eq("org_id", dep.org_id).not("status", "in", `(${[...TERMINAL].join(",")})`),
+    db.from("visitor_daily_usage").select("runs").eq("deployment_id", dep.id).eq("visitor_key", session.visitor_key).eq("day", day).maybeSingle(),
+  ]);
+  if (existing.data) return view(existing.data.id);
+  if ((perSession ?? 0) >= 20) throw new HttpError(429, "This conversation is full. Start a new one.");
+  if ((live ?? 0) >= 10) throw new HttpError(429, "The assistant is busy. Try again shortly.");
   if ((usage?.runs ?? 0) >= dep.daily_user_run_limit) throw new HttpError(429, "You've reached today's limit for this assistant.");
   await db.from("visitor_daily_usage").upsert({ deployment_id: dep.id, visitor_key: session.visitor_key, day, org_id: dep.org_id, runs: (usage?.runs ?? 0) + 1 });
 
@@ -258,9 +286,11 @@ async function createTask(dep: Record<string, any>, session: Record<string, any>
     org_id: dep.org_id, deployment_id: dep.id, session_id: session.id, idempotency_key: key, message, status: "planning", observation,
   }).select("id").single();
   if (error) throw new HttpError(500, "Could not start the task");
-  await event(exe.id, dep.org_id, "created", "Task received.");
-  if (dep.learn_app_map) await learnScreen(dep, observation);
-  await advance(exe.id);
+  // The app map is learned alongside planning; it never blocks the visitor's answer.
+  await Promise.all([
+    event(exe.id, dep.org_id, "created", "Task received.").then(() => advance(exe.id)),
+    dep.learn_app_map ? learnScreen(dep, observation).catch((e) => console.error(e)) : null,
+  ]);
   return view(exe.id);
 }
 
@@ -277,35 +307,59 @@ async function advance(exeId: string) {
 /** One model call. Returns true when planning should continue immediately (a refused proposal). */
 async function planTurn(exe: Record<string, any>): Promise<boolean> {
   const db = admin();
-  const [{ data: dep }, { data: session }] = await Promise.all([
+  // Independent reads in one round trip; the agent (and its knowledge bindings) in a second.
+  const [{ data: dep }, { data: session }, { data: steps }, { data: rejected }, { data: screens }] = await Promise.all([
     db.from("deployments").select("*").eq("id", exe.deployment_id).single(),
     db.from("visitor_sessions").select("*").eq("id", exe.session_id).single(),
+    db.from("execution_steps").select("*").eq("execution_id", exe.id).order("created_at"),
+    db.from("execution_events").select("message").eq("execution_id", exe.id).eq("type", "rejected").order("created_at"),
+    db.from("app_screens").select("route_pattern, title").eq("deployment_id", exe.deployment_id).order("visit_count", { ascending: false }).limit(40),
   ]);
-  const { data: agent } = await db.from("agents").select("*").eq("id", dep.agent_id).single();
+  const cached = Array.isArray(exe.knowledge_hits) ? (exe.knowledge_hits as Record<string, any>[]) : null;
+  const [{ data: agent }, { count: bound }] = await Promise.all([
+    db.from("agents").select("*").eq("id", dep.agent_id).single(),
+    cached ? Promise.resolve({ count: 0 }) : db.from("agent_knowledge_bindings").select("agent_id", { count: "exact", head: true }).eq("agent_id", dep.agent_id),
+  ]);
   const route = agent?.model_routes?.planning;
   if (!agent || !route?.connection_id) return fail(exe, "needs_assistance", "This assistant has no planning model yet.");
   const limits = agent.execution_limits ?? {};
   const policy = agent.permission_policy ?? {};
-  const { data: steps } = await db.from("execution_steps").select("*").eq("execution_id", exe.id).order("created_at");
   if (exe.model_calls >= (limits.max_model_calls ?? 40) || (steps?.length ?? 0) >= (limits.max_steps ?? 40))
     return fail(exe, "needs_assistance", "This task needs more steps than the assistant is allowed. Please contact the business.");
   const obs = exe.observation as Observation;
 
-  // Retrieval: published content only, scoped by the agent's knowledge bases and the current page.
-  const vector = await embed(exe.message).catch(() => null);
-  const { data: hits } = vector
-    ? await db.rpc("match_knowledge", { org: exe.org_id, agent: agent.id, query_embedding: JSON.stringify(vector), query_text: exe.message,
-        published_only: true, filter_page_url: obs?.url ?? null, match_count: 6 })
-    : { data: [] };
-  const sources = (hits ?? []) as Record<string, any>[];
-  const { data: rejected } = await db.from("execution_events").select("message").eq("execution_id", exe.id).eq("type", "rejected").order("created_at");
-  const { data: screens } = await db.from("app_screens").select("route_pattern, title").eq("deployment_id", dep.id).order("visit_count", { ascending: false }).limit(40);
+  // Retrieval: published content only, scoped by the agent's knowledge bases and the first page.
+  // Done once per execution and cached; skipped entirely when the agent has no knowledge attached.
+  let sources = cached;
+  if (!sources) {
+    sources = [];
+    if ((bound ?? 0) > 0) {
+      const vector = await embed(exe.message).catch(() => null);
+      if (vector) {
+        const { data: hits } = await db.rpc("match_knowledge", { org: exe.org_id, agent: agent.id, query_embedding: JSON.stringify(vector), query_text: exe.message,
+          published_only: true, filter_page_url: obs?.url ?? null, match_count: 6 });
+        sources = (hits ?? []) as Record<string, any>[];
+      }
+    }
+    await db.from("executions").update({ knowledge_hits: sources }).eq("id", exe.id);
+  }
   const consecutiveRefusals = countTrailingRefusals(rejected?.length ?? 0, steps ?? []);
-  const allowed = new Set<string>([...(policy.allowed_tools ?? ["read_page", "point_at"]), "finish", "confirm_outcome"]);
-  // Guide sessions never change the page: offer only reading and pointing, so the model points
-  // (e.g. at a sidebar link to reach another page) instead of proposing actions that get refused.
-  if (session.mode !== "act" || !session.consent) for (const name of ["form_input", "left_click", "navigate", "confirm_outcome"]) allowed.delete(name);
+  const policyTools: string[] = policy.allowed_tools ?? ["read_page", "point_at"];
+  // Guide sessions never change the page. They get one call per question: guide_plan returns the
+  // answer and every pointing step, which the visitor's page walks without calling back.
+  const guideMode = session.mode !== "act" || !session.consent;
+  const allowed = guideMode
+    ? new Set<string>([...(policyTools.includes("point_at") ? ["guide_plan"] : []), "finish"])
+    : new Set<string>([...policyTools, "finish", "confirm_outcome"]);
+  allowed.delete(guideMode ? "point_at" : "guide_plan");
   const tools = consecutiveRefusals >= 3 ? TOOLS.filter((t) => t.name === "finish") : TOOLS.filter((t) => allowed.has(t.name));
+  const plan = exe.guide_plan as GuidePlan | null;
+  const at = Math.min(exe.guide_index ?? 0, plan?.steps.length ?? 0);
+  const guideProgress = guideMode && plan ? {
+    steps_done: plan.steps.slice(0, at).map((s) => s.target.label),
+    not_found: plan.steps[at]?.target ?? null,
+    planned_remaining: plan.steps.slice(at).map((s) => s.target.label),
+  } : undefined;
 
   const user = JSON.stringify({
     task: exe.message,
@@ -318,6 +372,7 @@ async function planTurn(exe: Record<string, any>): Promise<boolean> {
     rejected_proposals: (rejected ?? []).map((r) => r.message),
     budget: { model_calls_left: (limits.max_model_calls ?? 40) - exe.model_calls, steps_left: (limits.max_steps ?? 40) - (steps?.length ?? 0) },
     mode: session.mode,
+    guide_progress: guideProgress,
     approval_mode: policy.approval_mode ?? "every_action",
     business_instructions: agent.instructions || undefined,
   });
@@ -326,7 +381,7 @@ async function planTurn(exe: Record<string, any>): Promise<boolean> {
   let r;
   try {
     r = await callModel({ orgId: exe.org_id, connectionId: route.connection_id, model: route.model, operation: "plan", system, user, tools,
-      maxOutputTokens: 2048, temperature: route.parameters?.temperature, agentId: agent.id, executionId: exe.id, requestId: `${exe.id}:${exe.model_calls + 1}` });
+      maxOutputTokens: guideMode ? 4096 : 2048, temperature: route.parameters?.temperature, agentId: agent.id, executionId: exe.id, requestId: `${exe.id}:${exe.model_calls + 1}` });
   } catch (e) {
     await db.from("executions").update({ model_calls: exe.model_calls + 1 }).eq("id", exe.id);
     return fail(exe, "needs_assistance", e instanceof Error ? `The assistant couldn't reach its model: ${e.message}` : "Model call failed");
@@ -337,6 +392,7 @@ async function planTurn(exe: Record<string, any>): Promise<boolean> {
   if (!allowed.has(name)) return refuse(exe, `${name} is not allowed for this assistant.`);
 
   if (name === "finish") return finish(exe, args, sources, steps ?? []);
+  if (name === "guide_plan") return guidePlan(exe, args, sources, obs);
   if (name === "confirm_outcome") return confirmOutcome(exe, args, steps ?? []);
 
   const kind = name === "read_page" ? "read" : name === "point_at" ? "point" : "action";
@@ -416,6 +472,82 @@ async function finish(exe: Record<string, any>, a: Record<string, any>, sources:
   await admin().from("executions").update({ citations }).eq("id", exe.id);
   await setStatus(exe.id, outcome === "declined" ? "declined" : "succeeded", answer, answer);
   return false;
+}
+
+// ---- guide plans (guide mode: one model call per question, walked by the visitor's page) ---------
+interface GuideStep { ref?: string; target: { label: string; role?: string; near?: string }; say: string; value?: string }
+interface GuidePlan { message: string; steps: GuideStep[]; version: number }
+
+const clip = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
+
+async function guidePlan(exe: Record<string, any>, a: Record<string, any>, sources: Record<string, any>[], obs: Observation | null): Promise<boolean> {
+  const ids: string[] = Array.isArray(a.citation_ids) ? a.citation_ids.filter((id: unknown) => typeof id === "string") : [];
+  const known = new Map(sources.map((s) => [s.chunk_id, s]));
+  const unknown = ids.find((id) => !known.has(id));
+  if (unknown) return refuse(exe, `citation_ids must come from published_sources; ${unknown} is not one of them.`);
+  const message = clip(a.message, 2000);
+  const steps: GuideStep[] = [];
+  for (const s of (Array.isArray(a.steps) ? a.steps : []).slice(0, MAX_GUIDE_STEPS)) {
+    const label = clip(s?.target?.label, 200);
+    if (!label) continue;
+    const observed = typeof s.ref === "string" ? obs?.targets.find((t) => t.ref === s.ref) : undefined;
+    const role = GUIDE_ROLES.includes(s.target.role) ? s.target.role : undefined;
+    const near = clip(s.target.near, 120);
+    const sensitive = SENSITIVE.test(label) || (!!observed && SENSITIVE.test(`${observed.label} ${observed.type ?? ""}`));
+    const value = sensitive ? "" : clip(s.value, 500);
+    steps.push({
+      ...(observed ? { ref: observed.ref } : {}),
+      target: { label, ...(role ? { role } : {}), ...(near ? { near } : {}) },
+      say: clip(s.say, 200) || `Use "${label}".`,
+      ...(value ? { value } : {}),
+    });
+  }
+  if (!message || !steps.length) return refuse(exe, "guide_plan needs a message and at least one step with a target label. For a plain answer use finish.");
+  const plan: GuidePlan = { message, steps, version: ((exe.guide_plan as GuidePlan | null)?.version ?? 0) + 1 };
+  const citations = ids.map((id) => {
+    const s = known.get(id)!;
+    return { document_id: s.source_id, version_id: s.version_id, chunk_id: s.chunk_id, title: s.title ?? "Untitled", url: s.url ?? null,
+      location: s.location ?? "", quote: s.content, category: s.category ?? "domain", score: Number(s.score) };
+  });
+  await admin().from("executions").update({ guide_plan: plan, guide_index: 0, status: "guiding", summary: message, citations }).eq("id", exe.id);
+  await event(exe.id, exe.org_id, "status:guiding", `Guiding you through ${steps.length} step${steps.length === 1 ? "" : "s"}.`);
+  return false;
+}
+
+/** Guide progress from the visitor's page. step_done and finished are plain writes; replan calls the model once. */
+async function guide(exe: Record<string, any>, session: Record<string, any>, b: Record<string, any>) {
+  const db = admin();
+  const plan = exe.guide_plan as GuidePlan | null;
+  const index = Number(b.index);
+  const validIndex = plan && Number.isInteger(index) && index >= 0 && index < plan.steps.length;
+  if (b.event === "finished") {
+    if (exe.status === "guiding" && plan) {
+      await db.from("executions").update({ guide_index: plan.steps.length }).eq("id", exe.id);
+      await setStatus(exe.id, "succeeded", "Guided through every step.", plan.message);
+    }
+    return view(exe.id);
+  }
+  if (exe.status !== "guiding" || !plan) throw new HttpError(409, "This task is not being guided");
+  if (!validIndex) throw new HttpError(400, "A valid step index is required");
+  // A report for an older plan (before a replan) is ignored.
+  if (b.version !== undefined && Number(b.version) !== plan.version) return b.event === "replan" ? view(exe.id) : { ok: true };
+  if (b.event === "step_done") {
+    await db.from("executions").update({ guide_index: index + 1 }).eq("id", exe.id).eq("status", "guiding").lt("guide_index", index + 1);
+    return { ok: true };
+  }
+  if (b.event === "replan") {
+    const obs = checkObservation(b.observation, session.origin);
+    const label = plan.steps[index].target.label;
+    if (plan.version >= MAX_GUIDE_VERSIONS) {
+      await setStatus(exe.id, "needs_assistance", `I couldn't find "${label}" on this page. Try asking again from the page you want to use.`);
+      return view(exe.id);
+    }
+    await db.from("executions").update({ observation: obs, guide_index: index, status: "planning" }).eq("id", exe.id).eq("status", "guiding");
+    await event(exe.id, exe.org_id, "status:planning", `Couldn't find "${label}" on this page; planning the rest again.`);
+    await advance(exe.id);
+    return view(exe.id);
+  }
+  throw new HttpError(400, "Unknown guide event");
 }
 
 async function confirmOutcome(exe: Record<string, any>, a: Record<string, any>, steps: Record<string, any>[]): Promise<boolean> {
@@ -583,6 +715,7 @@ async function view(id: string) {
     approval: approval && approval.status === "pending"
       ? { id: approval.id, action_digest: approval.action_digest, description: approval.description, expires_at: approval.expires_at, status: approval.status, decided_by: approval.decided_by }
       : null,
+    guide: e.guide_plan ? { ...(e.guide_plan as GuidePlan), index: e.guide_index ?? 0 } : null,
     deployment_id: e.deployment_id, session_id: e.session_id, created_at: e.created_at, updated_at: e.updated_at,
   };
 }

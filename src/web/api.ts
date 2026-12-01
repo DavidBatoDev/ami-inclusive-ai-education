@@ -66,7 +66,7 @@ export interface Deployment {
   id: string; org_id: string; agent_id: string; public_id: string; name: string; allowed_origins: string[];
   require_signed_users: boolean; daily_user_run_limit: number; learn_app_map: boolean; created_at: string; revoked_at: string | null;
 }
-export type ExecutionStatus = "queued" | "planning" | "waiting_approval" | "awaiting_surface" | "verifying" | "waiting_user"
+export type ExecutionStatus = "queued" | "planning" | "waiting_approval" | "awaiting_surface" | "verifying" | "waiting_user" | "guiding"
   | "succeeded" | "failed" | "cancelled" | "needs_assistance" | "declined" | "handed_back";
 export interface Execution {
   id: string; org_id: string; deployment_id: string; session_id: string; message: string; status: ExecutionStatus; summary: string | null;

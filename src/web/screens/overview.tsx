@@ -42,6 +42,7 @@ const EXECUTION_STATUS: Record<ExecutionStatus, string> = {
   awaiting_surface: "Waiting for the page",
   verifying: "Checking the result",
   waiting_user: "Visitor's turn",
+  guiding: "Guiding the visitor",
   succeeded: "Completed",
   failed: "Failed",
   cancelled: "Cancelled",

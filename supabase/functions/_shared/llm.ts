@@ -151,7 +151,9 @@ export async function callModel(call: ModelCall): Promise<ModelResult> {
     if (platform) await db.rpc("settle_credits", { org: call.orgId, reserved, actual });
   };
 
-  const { data: rec } = await db
+  // The usage record is written while the provider call is in flight (credits were reserved above).
+  // Promise.resolve runs the lazy query builder exactly once, however often it is awaited.
+  const recording = Promise.resolve(db
     .from("usage_records")
     .insert({
       org_id: call.orgId, request_id: requestId, agent_id: call.agentId ?? null, execution_id: call.executionId ?? null,
@@ -159,12 +161,16 @@ export async function callModel(call: ModelCall): Promise<ModelResult> {
       cost_micro_usd: reserved,
     })
     .select("id")
-    .single();
+    .single());
 
   let result: ModelResult;
+  let rec: { id: string } | null = null;
   try {
-    result = provider === "openai" ? await openai(key, call) : await anthropic(key, call);
+    const [r, inserted] = await Promise.all([provider === "openai" ? openai(key, call) : anthropic(key, call), recording]);
+    result = r;
+    rec = inserted.data;
   } catch (e) {
+    rec = (await recording).data;
     // A provider error response (HttpError) means the call was rejected: release the reservation.
     // A network/unknown failure after sending may still have been billed: charge the reservation as an estimate.
     const billed = !(e instanceof HttpError) || (e as { billed?: boolean }).billed === true;
