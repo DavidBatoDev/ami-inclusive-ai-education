@@ -161,6 +161,21 @@ export class PilotWidget {
       const modal = document.querySelector<HTMLDialogElement>("dialog:modal");
       const parent = modal ?? document.documentElement;
       if (host.parentElement !== parent) parent.append(host);
+      // Inside a dialog, the dialog's transform/overflow would trap and clip the widget. Promote it to
+      // the top layer (as a dialog descendant, so it stays interactive) to keep it pinned to the viewport.
+      const lift = Boolean(modal) && typeof host.showPopover === "function";
+      if (lift && !host.matches(":popover-open")) {
+        host.popover = "manual";
+        Object.assign(host.style, {
+          position: "fixed", inset: "0 auto auto 0", width: "0", height: "0", margin: "0",
+          padding: "0", border: "0", background: "transparent", overflow: "visible",
+        });
+        try { host.showPopover(); } catch { /* not supported: stays inline */ }
+      } else if (!modal && host.hasAttribute("popover")) {
+        if (host.matches(":popover-open")) host.hidePopover();
+        host.removeAttribute("popover");
+        host.removeAttribute("style");
+      }
     };
     new MutationObserver(place).observe(document.documentElement, {
       subtree: true,
