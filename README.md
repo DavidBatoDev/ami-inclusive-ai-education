@@ -40,8 +40,9 @@ Requirements: Node.js 20+.
 
 ```sh
 npm install
+npm --prefix demo-saas install   # demo SaaS deps (once)
 cp .env.example .env    # fill in the two values below
-npm run dev             # http://localhost:3917
+npm run dev             # dashboard :3917 + demo SaaS :5500
 ```
 
 `.env`:
@@ -53,10 +54,30 @@ VITE_SUPABASE_ANON_KEY=<anon key>          # public; row-level security protects
 
 | Script | Does |
 |---|---|
-| `npm run dev` | Dashboard dev server on port 3917 |
+| `npm run dev` | Dashboard (port 3917) and demo SaaS (port 5500) together |
+| `npm run dev:ami` | Dashboard only |
+| `npm run dev:saas` | Demo SaaS only |
 | `npm run build` | Typecheck and build the dashboard to `dist/` |
 | `npm run build:widget` | Build the widget and copy it to `public/widget/ami.js` (served with the dashboard) |
 | `npm test` | Vitest (the web app has no tests yet) |
+
+## Demo SaaS (Ledgerly)
+
+`demo-saas/` is a small invoicing app (Vite + vanilla TypeScript) used as a realistic host page for the Ami widget. It has real URL routes (`/dashboard`, `/customers`, `/customers/:id`, `/invoices`, `/invoices/:id`, `/team`, `/settings`, `/help`), seed data kept in localStorage, and forms that update state and show confirmations, so agent actions are easy to verify.
+
+```sh
+npm --prefix demo-saas install
+cp demo-saas/.env.example demo-saas/.env   # set VITE_AMI_AGENT
+npm run dev                                # or npm run dev:saas; http://localhost:5500
+```
+
+| Variable | Purpose |
+|---|---|
+| `VITE_AMI_AGENT` | Deployment public id. Empty means the widget is not loaded. |
+| `VITE_AMI_SCRIPT_URL` | Widget script (default `https://ami-blue-phi.vercel.app/widget/ami.js`) |
+| `VITE_AMI_API` | Widget API (default `https://ohyjmfttqwqnmdzmrtvc.supabase.co/functions/v1/widget`) |
+
+Settings > Delete workspace restores the sample data.
 
 ## Supabase setup
 
