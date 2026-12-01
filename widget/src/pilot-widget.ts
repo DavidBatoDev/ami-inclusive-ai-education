@@ -61,6 +61,7 @@ export class PilotWidget {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private signature = "";
   private point: PilotCommand | null = null;
+  private readonly pointer: Pointer;
   private durable = true;
   private dispatching = false;
   private leaving = false;
@@ -85,10 +86,11 @@ export class PilotWidget {
     const style = el("style");
     style.textContent = STYLES + PILOT_STYLES;
     this.root.append(style);
+    this.pointer = new Pointer(this.root);
     this.surface = new PageSurface(
       document,
       (node) => host === node || host.contains(node),
-      new Pointer(this.root),
+      this.pointer,
     );
     const apiOrigin = new URL(config.apiUrl).origin;
     this.activity = new PageActivity(
@@ -266,6 +268,8 @@ export class PilotWidget {
     this.root.append(this.launcher, this.panel);
   }
   private visibility() {
+    // Ami follows the visitor's cursor while the panel is open.
+    this.pointer.setCompanion(this.open);
     this.panel.hidden = !this.open;
     this.launcher.hidden = this.open;
     this.launcher.setAttribute("aria-expanded", String(this.open));
