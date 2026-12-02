@@ -5,7 +5,6 @@
     "lang":  "en",
     "preset":  "clinical-clean",
     "dark_mode":  false,
-    "noindex":  true,
     "custom_css":  "custom.css",
     "tokens":  {
                    "colors":  {
@@ -230,5 +229,6 @@
                                              "href":  "https://ami-blue-phi.vercel.app/sign-in"
                                          }
                    }
-               ]
+               ],
+    "url":  "https://ami-landing-three.vercel.app"
 }
