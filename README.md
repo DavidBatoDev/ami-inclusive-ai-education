@@ -1,8 +1,10 @@
 # Ami
 
-![Ami](docs/brand/readme-hero.png)
+> **New to the team?** Start with the [onboarding guide](docs/onboarding/README.md). It walks you through setup, running Ami, Claude Code and your first pull request, step by step.
 
 **Teach Ami how your business works. Let it help your visitors.** *Gets mo na.*
+
+![Ami inside Ledgerly, the demo invoicing app: a visitor asked "How do I create an invoice?" and Ami points at the New invoice button with a short step card](docs/brand/ami-guiding-ledgerly.png)
 
 Ami is a multi-tenant web platform that adds an AI helper to a business's own website or web app. A business connects its own OpenAI or Anthropic key, designs an agent, publishes what it knows, and pastes one script tag into its site. Visitors ask in their own words; Ami answers from the business's published knowledge with citations, points at the exact control on the page, and, with the visitor's approval, can fill fields, click and move between pages. Anything that sends, pays, deletes, invites or cancels is always handed back for the visitor to press.
 
@@ -36,7 +38,7 @@ Details: [docs/architecture.md](docs/architecture.md). Product: [PRODUCT.md](PRO
 
 ## Run it locally
 
-Requirements: Node.js 20+.
+Requirements: Node.js 22.12+ (Vite 8, Vitest 5 and concurrently 10 refuse older versions).
 
 ```sh
 npm install
@@ -81,7 +83,7 @@ Settings > Delete workspace restores the sample data.
 
 ## Supabase setup
 
-1. Apply `supabase/migrations/0005…0008` in order (earlier files are history of the project's first schema).
+1. Apply `supabase/migrations/0005…0011` in order (0003 and 0004 are history of the project's first schema). Step-by-step: [onboarding Module 2](docs/onboarding/02-supabase-vercel-mcp.md).
 2. Deploy the Edge Functions in `supabase/functions/` (`providers`, `agents-assist`, `knowledge`, `widget`). They use the built-in `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY`. Optional secrets:
    - `MODEL_CATALOG`: JSON list of `{provider, id, capabilities, input_per_mtok_usd, output_per_mtok_usd, …}` to override capabilities and price usage. Without prices, costs show as not priced.
    - `WIDGET_PEPPER`: secret used to derive visitor keys (defaults to a value derived from the service role key).
