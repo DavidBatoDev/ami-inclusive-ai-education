@@ -7,8 +7,15 @@ import type {
   SurfaceResult,
   TargetInfo,
 } from "./vendor/agent";
-import type { GuideStep, PageObservation, PilotCommand } from "./vendor/contracts";
+import type { GuideStep, GuideTarget, PageObservation, PilotCommand } from "./vendor/contracts";
 import { isInteractive, isPassword, isSensitive, nameOf, roleOf } from "./accessible";
+import {
+  EXACT_LABEL_SCORE,
+  MIN_LABEL_SCORE,
+  labelMatch,
+  labelWords,
+  sameLabel,
+} from "./label-match";
 
 /** The browser toolset's documented ceiling for one read. */
 const MAX_READ_CHARS = 50_000;
@@ -54,6 +61,77 @@ const ROLE_GROUPS: string[][] = [
 /** Planned roles are hints: a textbox may be a searchbox, a link may render as a menu item. */
 const sameRole = (planned: string, actual: string): boolean =>
   planned === actual || ROLE_GROUPS.some((group) => group.includes(planned) && group.includes(actual));
+/** Non-interactive things an observe step or a drop can name: a display, a region, a heading. */
+const NAMED_ROLES = new Set([
+  "img",
+  "image",
+  "region",
+  "group",
+  "figure",
+  "status",
+  "log",
+  "heading",
+  "article",
+  "tabpanel",
+  "dialog",
+  "list",
+  "listitem",
+  "table",
+  "progressbar",
+  "meter",
+]);
+const hasOwnName = (element: Element): boolean =>
+  element.hasAttribute("aria-label") ||
+  element.hasAttribute("aria-labelledby") ||
+  element.getAttribute("draggable") === "true" ||
+  NAMED_ROLES.has(roleOf(element));
+/** Elements that can carry a dragged item's name (blocks, cards, rows). */
+const NAMED_SELECTOR =
+  "[aria-label],[aria-labelledby],[role],[draggable=true],a[href],button,input,select,textarea";
+/** Has a layout box: a target with none is hidden or detached and is never pointed at. */
+const hasBox = (element: Element): boolean => {
+  const rect = element.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0;
+};
+/**
+ * What to point at for a target: itself when it has a box; for a visually hidden field (a custom
+ * checkbox drawn by its label), its visible label; otherwise nothing.
+ */
+const pointable = (element: Element): Element | null => {
+  if (hasBox(element)) return element;
+  const labels = (element as HTMLInputElement).labels;
+  return labels ? ([...labels].find(hasBox) ?? null) : null;
+};
+
+/**
+ * ARIA state the planner reads to know what is already done or open: "expanded, current",
+ * "checked", "value 50". Empty when the element states nothing.
+ */
+function ariaState(element: Element): string {
+  const aria = (name: string) => element.getAttribute(name);
+  const parts: string[] = [];
+  const expanded = aria("aria-expanded");
+  if (expanded === "true" || expanded === "false") parts.push(expanded === "true" ? "expanded" : "collapsed");
+  if (aria("aria-selected") === "true") parts.push("selected");
+  const checked = aria("aria-checked");
+  if (checked === "true" || checked === "mixed") parts.push(checked === "true" ? "checked" : "partly checked");
+  else if (checked === "false") parts.push("unchecked");
+  if (aria("aria-pressed") === "true") parts.push("pressed");
+  const current = aria("aria-current");
+  if (current && current !== "false") parts.push(current === "true" ? "current" : `current ${current}`);
+  const shown = aria("aria-valuetext") ?? aria("aria-valuenow");
+  if (shown) parts.push(`value ${shown}`);
+  return parts.join(", ").slice(0, 120);
+}
+
+export interface FindOptions {
+  /** Also accept named non-interactive elements (a display, a region), for observe steps and drops. */
+  anyNamed?: boolean;
+  /** Never chosen, e.g. a block that already sits in the drop target. */
+  exclude?: (element: Element) => boolean;
+  /** Ranked lower, e.g. the dragged item's twin in the same palette. */
+  demote?: (element: Element) => boolean;
+}
 
 type Target = { type: "ref"; ref: string } | { type: "coordinate"; x: number; y: number };
 
@@ -141,11 +219,13 @@ export class PageSurface implements Surface {
           : element.getAttribute("contenteditable") === "true"
             ? (element.textContent ?? "").slice(0, 5000)
             : undefined;
+      const state = ariaState(element);
       targets.push({
         ref: this.refs.refOf(element),
         label: nameOf(element),
         role: roleOf(element).slice(0, 64),
         ...(value !== undefined ? { value } : {}),
+        ...(state ? { state } : {}),
         ...this.hints(element),
       });
     }
@@ -209,36 +289,95 @@ export class PageSurface implements Surface {
    * resolves to a visible element; otherwise the best visible match for the step's label, filtered
    * by role. While a modal dialog is open only its contents count (the rest of the page is inert).
    */
-  findGuideTarget(step: GuideStep): Element | null {
+  findGuideTarget(step: GuideStep, options: FindOptions = {}): Element | null {
     if (step.ref) {
       const element = this.tryResolve(step.ref);
-      if (element && this.isUsable(element) && this.isVisible(element) && this.labelScore(element, step.target.label) > 0)
-        return element;
+      if (
+        element &&
+        this.isUsable(element) &&
+        this.isVisible(element) &&
+        !options.exclude?.(element) &&
+        this.labelScore(element, step.target.label) >= MIN_LABEL_SCORE
+      ) {
+        const shown = pointable(element);
+        if (shown) return shown;
+      }
     }
-    const want = normalize(step.target.label);
-    if (!want) return null;
+    // What a visitor looks at or drags need not be a control: a display, a card, a list row.
+    const anyNamed = step.action === "observe" || step.action === "drag";
+    return this.findTarget(step.target, { anyNamed, ...options });
+  }
+
+  /** A drag step's destination, preferring one that isn't a twin of the dragged item in its palette. */
+  findDropTarget(drop: GuideTarget, source: Element | null): Element | null {
+    return this.findTarget(drop, {
+      anyNamed: true,
+      demote: (candidate) =>
+        !!source &&
+        (candidate.parentElement === source.parentElement ||
+          candidate.contains(source) ||
+          source.contains(candidate)),
+    });
+  }
+
+  /** The best visible element for a planned label; null unless the label itself is a good match. */
+  findTarget(target: GuideTarget, options: FindOptions = {}): Element | null {
+    if (!labelWords(target.label).length) return null;
     const scope = this.page.querySelector("dialog:modal") ?? this.page.body;
-    const near = normalize(step.target.near ?? "");
+    const near = normalize(target.near ?? "");
     let best: { element: Element; score: number } | null = null;
     for (const element of scope.querySelectorAll("*")) {
-      if (!isInteractive(element) || !this.isUsable(element) || !this.isVisible(element)) continue;
-      let score = this.labelScore(element, want);
-      if (!score) continue;
-      const roleMatches = !step.target.role || sameRole(step.target.role, roleOf(element));
+      if (!isInteractive(element) && !(options.anyNamed && hasOwnName(element))) continue;
+      if (!this.isUsable(element) || options.exclude?.(element)) continue;
+      if (!this.isVisible(element)) continue;
+      const shown = pointable(element);
+      if (!shown) continue;
+      let score = this.labelScore(element, target.label);
+      if (score < MIN_LABEL_SCORE) continue;
+      const roleMatches = !target.role || sameRole(target.role, roleOf(element));
       // A wrong role only passes on an exact name (models sometimes call a nav button a link).
-      if (!roleMatches && score < 3) continue;
+      if (!roleMatches && score < EXACT_LABEL_SCORE) continue;
       if (roleMatches) score += 2;
+      // A named wrapper ties with the control inside it: the control wins.
+      if (options.anyNamed && isInteractive(element)) score += 1;
       if (near && normalize(element.closest("form, dialog, section, fieldset, nav, aside, [role=dialog]")?.textContent ?? "").includes(near))
         score += 1;
       if (element.hasAttribute("disabled") || element.getAttribute("aria-disabled") === "true") score -= 1;
-      if (!best || score > best.score) best = { element, score };
+      if (options.demote?.(element)) score -= 3;
+      if (!best || score > best.score) best = { element: shown, score };
     }
     return best?.element ?? null;
   }
 
+  /**
+   * Elements under root (default: the page) named like this label, ignoring case and a trailing
+   * "block"/"button": the copies of a dragged item, wherever they sit.
+   */
+  namedLike(label: string, root: ParentNode = this.page): Element[] {
+    if (!labelWords(label).length) return [];
+    // A copy shows its own value ("show icon block, Heart"): compare names without it too.
+    return [...root.querySelectorAll(NAMED_SELECTOR)].filter(
+      (element) =>
+        this.isUsable(element) &&
+        (isInteractive(element) ||
+          element.hasAttribute("aria-label") ||
+          element.hasAttribute("aria-labelledby")) &&
+        sameLabel(nameOf(element), label),
+    );
+  }
+
   /** Waits (up to timeoutMs) for a planned step's target to appear, e.g. after navigation or a modal opens. */
   waitForGuideTarget(step: GuideStep, timeoutMs = 3000, cancelled: () => boolean = () => false): Promise<Element | null> {
-    const found = this.findGuideTarget(step);
+    return this.waitFor(() => this.findGuideTarget(step), timeoutMs, cancelled);
+  }
+
+  /** Re-runs find (on page changes and every 250 ms) until it returns an element or time is up. */
+  waitFor(
+    find: () => Element | null,
+    timeoutMs = 3000,
+    cancelled: () => boolean = () => false,
+  ): Promise<Element | null> {
+    const found = find();
     if (found || timeoutMs <= 0) return Promise.resolve(found);
     return new Promise((resolve) => {
       let frame = 0;
@@ -251,7 +390,7 @@ export class PageSurface implements Surface {
       };
       const check = () => {
         if (cancelled()) return finish(null);
-        const element = this.findGuideTarget(step);
+        const element = find();
         if (element) finish(element);
       };
       const observer = new MutationObserver(() => {
@@ -259,28 +398,19 @@ export class PageSurface implements Surface {
       });
       observer.observe(this.page.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["open", "hidden", "class", "style", "aria-hidden"] });
       const poll = setInterval(check, 250);
-      const timeout = setTimeout(() => finish(this.findGuideTarget(step)), timeoutMs);
+      const timeout = setTimeout(() => finish(cancelled() ? null : find()), timeoutMs);
     });
   }
 
-  /** 3: exact accessible name; 2: exact placeholder/label/text; 1: one contains the other. */
+  /** Word-based: see labelMatch. Placeholder, title and text count only as exact matches. */
   private labelScore(element: Element, label: string): number {
-    const want = normalize(label);
-    if (!want) return 0;
-    const name = normalize(nameOf(element));
-    if (name === want) return 3;
     const others = [
       element.getAttribute("placeholder"),
       element.getAttribute("title"),
       element.getAttribute("aria-label"),
       element.textContent,
-    ].map((value) => normalize(value ?? ""));
-    if (others.includes(want)) return 2;
-    if ((name && name.includes(want)) || (name.length >= 3 && want.includes(name))) return 1;
-    // Planned labels for pages not seen yet are guesses: "Add customer" should find "New customer".
-    const canonical = (value: string) => value.replace(/^(\+\s*)?(add|new|create)\b/, "new").trim();
-    if (name && canonical(name) === canonical(want) && canonical(want) !== want.trim()) return 1;
-    return 0;
+    ].map((value) => value ?? "");
+    return labelMatch(nameOf(element), others, label);
   }
 
   /** Is this field already set to the planned value (so the step can be skipped)? */
@@ -519,6 +649,8 @@ export class PageSurface implements Surface {
     if (aria("aria-pressed") === "true") parts.push("pressed");
     if (aria("aria-expanded") !== null)
       parts.push(aria("aria-expanded") === "true" ? "expanded" : "collapsed");
+    const current = aria("aria-current");
+    if (current && current !== "false") parts.push("current");
     const isField = ["INPUT", "TEXTAREA", "SELECT"].includes(element.tagName);
     if (isField && (element.hasAttribute("readonly") || aria("aria-readonly") === "true"))
       parts.push("readonly");
@@ -532,6 +664,9 @@ export class PageSurface implements Surface {
     if (value && !["checkbox", "radio"].includes(roleOf(element))) {
       parts.push(`value="${value.slice(0, 200)}"`);
     }
+    // Sliders and spinners built from ARIA report their value here.
+    const ariaValue = isField ? null : (aria("aria-valuetext") ?? aria("aria-valuenow"));
+    if (ariaValue) parts.push(`value="${ariaValue.slice(0, 200)}"`);
     // Format hints the visitor can read: placeholder (when it is not already the name) and
     // linked help text. Without them the agent guesses formats such as "ENG-2" vs a title.
     const name = nameOf(element);
@@ -562,22 +697,42 @@ export class PageSurface implements Surface {
     let size = 0;
     let truncated = false;
 
+    /** Adds one element's line; false once the output is full. */
+    const emit = (element: Element, depth: number): boolean => {
+      const line = this.describe(element, " ".repeat(depth));
+      if (size + line.length > MAX_READ_CHARS) {
+        truncated = true;
+        return false;
+      }
+      size += line.length + 1;
+      lines.push(line);
+      return true;
+    };
+    // SVG is drawing, except the parts an app names: editor blocks, simulator buttons, displays.
+    // Those are listed with their nesting (a block dropped into another sits inside it).
+    const walkSvg = (element: Element, depth: number): void => {
+      if (truncated || depth > maxDepth || !this.isUsable(element)) return;
+      if (filter !== "all" && !this.isVisible(element)) return;
+      const role = roleOf(element);
+      const named = element.hasAttribute("aria-label") || element.hasAttribute("aria-labelledby");
+      const interactive = isInteractive(element);
+      const shown =
+        !["presentation", "none"].includes(role) &&
+        (filter === "interactive" ? interactive : named || interactive);
+      if (shown && !emit(element, depth)) return;
+      if (role === "img" || role === "image") return;
+      for (const child of element.children) walkSvg(child, depth + (shown ? 1 : 0));
+    };
     const walk = (element: Element, depth: number): void => {
       if (truncated || depth > maxDepth) return;
-      if (SKIPPED_TAGS.has(element.tagName.toUpperCase()) || !this.isUsable(element)) return;
+      const tag = element.tagName.toUpperCase();
+      if (tag === "SVG") return walkSvg(element, depth);
+      if (SKIPPED_TAGS.has(tag) || !this.isUsable(element)) return;
       if (filter !== "all" && !this.isVisible(element)) return;
       const role = roleOf(element);
       const interactive = isInteractive(element);
       const shown = filter === "interactive" ? interactive : role !== "generic";
-      if (shown) {
-        const line = this.describe(element, " ".repeat(depth));
-        if (size + line.length > MAX_READ_CHARS) {
-          truncated = true;
-          return;
-        }
-        size += line.length + 1;
-        lines.push(line);
-      }
+      if (shown && !emit(element, depth)) return;
       // A control's text is already its name. Text and headings hold their children's text too,
       // but a link inside a paragraph still has to be reachable.
       if (interactive) return;

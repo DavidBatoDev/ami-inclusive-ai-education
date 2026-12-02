@@ -1,0 +1,176 @@
+/* Dialogs opened from the blocks editor. */
+
+.cb-dialog-error {
+  margin: 10px 0 0;
+  color: #9f3a38;
+  font-size: 14px;
+}
+
+/* Disabled "Ok"/"Done": dark grey like the reference editor, not faded green. */
+.mc-btn.cb-dialog-ok:disabled {
+  --btn-bg: #767676;
+  --btn-hover: #767676;
+  --btn-seg: #8c8c8c;
+  --btn-fg: #fff;
+  opacity: 1;
+  cursor: default;
+}
+
+/* ---------- Edit Function ---------- */
+
+.cb-function-form {
+  display: flex;
+  flex-direction: column;
+}
+
+.cb-function-preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  align-self: flex-start;
+  min-height: 48px;
+  margin-bottom: 20px;
+  padding: 8px 14px;
+  border: 1px solid #2a45b8;
+  border-radius: 4px;
+  background: #3455db;
+  color: #fff;
+  font: 700 16px/1.2 var(--mc-font-mono);
+}
+
+.cb-function-preview__name {
+  padding: 4px 10px;
+  border-radius: 16px;
+  background: #fff;
+  color: #000;
+}
+
+.cb-function-preview__param {
+  padding: 4px 10px;
+  border-radius: 16px;
+  background: #dc143c;
+  color: #fff;
+}
+
+.cb-function-preview__param--boolean {
+  border-radius: 4px;
+  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%);
+  padding: 4px 16px;
+}
+
+.cb-function-params {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cb-function-param {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cb-function-param__input {
+  flex: 1;
+}
+
+.cb-function-param__remove {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: #e0e1e2;
+  color: rgba(0, 0, 0, 0.7);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.cb-function-param__remove:hover {
+  background: #cacbcd;
+}
+
+.cb-function-add-title {
+  margin: 20px 0 10px;
+  font-weight: 700;
+}
+
+.cb-function-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.cb-param-button {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 96px;
+  padding: 12px 14px 10px;
+  border: 1px solid #e9eef2;
+  border-radius: 4.5px;
+  background: #f8f8f8;
+  color: rgba(0, 0, 0, 0.87);
+  font: 600 15px/1.2 var(--mc-font);
+  cursor: pointer;
+}
+
+.cb-param-button:hover {
+  background: #eeeeee;
+}
+
+.cb-param-button:focus-visible,
+.cb-function-param__remove:focus-visible {
+  outline: 2px solid var(--mc-focus);
+  outline-offset: 2px;
+}
+
+.cb-param-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 40px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 13px;
+  background: #dc143c;
+  color: #fff;
+  font: 700 13px/1 var(--mc-font-mono);
+}
+
+.cb-param-badge--boolean {
+  background: #00a4a6;
+}
+
+.cb-param-badge--number {
+  background: #9400d3;
+}
+
+.cb-param-badge--array {
+  background: #e65722;
+}
+
+/* ---------- Help ---------- */
+
+.cb-help-dialog__category {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  color: rgba(0, 0, 0, 0.6);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.cb-help-dialog__swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+}

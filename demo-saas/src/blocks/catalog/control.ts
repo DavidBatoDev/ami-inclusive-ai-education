@@ -1,0 +1,215 @@
+/** Control (#333333, under Advanced) and Control › more. */
+import type { CategoryId, ShadowSpec } from "../../contracts";
+import {
+  type CatalogBlockSpec,
+  type DropdownOptions,
+  containerJson,
+  def,
+  dropdown,
+  eventJson,
+  input,
+  num,
+  reporterJson,
+  statementJson,
+} from "./helpers";
+
+const C: CategoryId = "control";
+const MORE: CategoryId = "control_more";
+
+const EVENT_SOURCES: DropdownOptions = [
+  "MICROBIT_ID_BUTTON_A",
+  "MICROBIT_ID_BUTTON_B",
+  "MICROBIT_ID_BUTTON_AB",
+  "MICROBIT_ID_RADIO",
+  "MICROBIT_ID_GESTURE",
+  "MICROBIT_ID_ACCELEROMETER",
+  "MICROBIT_ID_IO_P0",
+  "MICROBIT_ID_IO_P1",
+  "MICROBIT_ID_IO_P2",
+  "MICROBIT_ID_IO_P3",
+  "MICROBIT_ID_IO_P4",
+  "MICROBIT_ID_IO_P5",
+  "MICROBIT_ID_IO_P6",
+  "MICROBIT_ID_IO_P7",
+  "MICROBIT_ID_IO_P8",
+  "MICROBIT_ID_IO_P9",
+  "MICROBIT_ID_IO_P10",
+  "MICROBIT_ID_IO_P11",
+  "MICROBIT_ID_IO_P12",
+  "MICROBIT_ID_IO_P13",
+  "MICROBIT_ID_IO_P14",
+  "MICROBIT_ID_IO_P15",
+  "MICROBIT_ID_IO_P16",
+  "MICROBIT_ID_IO_P19",
+  "MICROBIT_ID_IO_P20",
+  "MES_DEVICE_INFO_ID",
+  "MES_SIGNAL_STRENGTH_ID",
+  "MES_DPAD_CONTROLLER_ID",
+  "MES_BROADCAST_GENERAL_ID",
+].map((s) => [s, `EventBusSource.${s}`]);
+
+const EVENT_VALUES: DropdownOptions = [
+  "MICROBIT_EVT_ANY",
+  "MICROBIT_BUTTON_EVT_DOWN",
+  "MICROBIT_BUTTON_EVT_UP",
+  "MICROBIT_BUTTON_EVT_CLICK",
+  "MICROBIT_BUTTON_EVT_LONG_CLICK",
+  "MICROBIT_BUTTON_EVT_HOLD",
+  "MICROBIT_BUTTON_EVT_DOUBLE_CLICK",
+  "MICROBIT_RADIO_EVT_DATAGRAM",
+  "MICROBIT_ACCELEROMETER_EVT_DATA_UPDATE",
+  "MICROBIT_PIN_EVT_RISE",
+  "MICROBIT_PIN_EVT_FALL",
+  "MICROBIT_PIN_EVT_PULSE_HI",
+  "MICROBIT_PIN_EVT_PULSE_LO",
+  "MES_ALERT_EVT_ALARM1",
+  "MES_ALERT_EVT_ALARM2",
+  "MES_ALERT_EVT_DISPLAY_TOAST",
+  "MES_ALERT_EVT_FIND_MY_PHONE",
+  "MES_DPAD_BUTTON_A_DOWN",
+  "MES_DPAD_BUTTON_A_UP",
+  "MES_DPAD_BUTTON_B_DOWN",
+  "MES_DPAD_BUTTON_B_UP",
+].map((v) => [v, `EventBusValue.${v}`]);
+
+/** Default "from source" shadow used by raise event / on event (also by Radio's raise event). */
+export function eventSourceShadow(): ShadowSpec {
+  return { type: "control_event_source_id", fields: { SOURCE: "EventBusSource.MICROBIT_ID_BUTTON_A" } };
+}
+
+/** Default "with value" shadow used by raise event / on event (also by Radio's raise event). */
+export function eventValueShadow(): ShadowSpec {
+  return { type: "control_event_value_id", fields: { VALUE: "EventBusValue.MICROBIT_EVT_ANY" } };
+}
+
+export const CONTROL_BLOCKS: CatalogBlockSpec[] = [
+  def({
+    type: "control_wait_for_event",
+    category: C,
+    json: statementJson("wait for event from %1 with value %2", [input("ID", "Number"), input("VALUE", "Number")]),
+    shadows: { ID: num(0), VALUE: num(0) },
+    ts: "control.waitForEvent($ID, $VALUE)",
+    py: "control.wait_for_event($ID, $VALUE)",
+    description: "Blocks the calling thread until the specified event is raised.",
+    snippet: "wait for event id value",
+  }),
+  def({
+    type: "control_in_background",
+    category: C,
+    json: containerJson("run in background", [], "HANDLER"),
+    ts: "control.inBackground(function () {\n$HANDLER\n})",
+    py: "def on_in_background():\n$HANDLER\ncontrol.in_background(on_in_background)",
+    description: "Schedules code that run in the background.",
+    snippet: "in background",
+  }),
+  def({
+    type: "control_millis",
+    category: C,
+    json: reporterJson("millis (ms)", [], "Number"),
+    ts: "control.millis()",
+    py: "control.millis()",
+    description: "Gets the number of milliseconds elapsed since power on.",
+    snippet: "millis",
+  }),
+  def({
+    type: "control_reset",
+    category: C,
+    json: statementJson("reset", [], { next: false }),
+    ts: "control.reset()",
+    py: "control.reset()",
+    description: "Resets the micro:bit.",
+    snippet: "reset",
+  }),
+  def({
+    type: "control_wait_micros",
+    category: C,
+    json: statementJson("wait (µs) %1", [input("MICROS", "Number")]),
+    shadows: { MICROS: num(4) },
+    ts: "control.waitMicros($MICROS)",
+    py: "control.wait_micros($MICROS)",
+    description: "Blocks the current fiber for the given microseconds",
+    snippet: "wait micros micros",
+  }),
+  def({
+    type: "control_raise_event",
+    category: C,
+    json: statementJson("raise event from source %1 with value %2", [input("SRC", "Number"), input("VALUE", "Number")]),
+    shadows: { SRC: eventSourceShadow(), VALUE: eventValueShadow() },
+    ts: "control.raiseEvent($SRC, $VALUE)",
+    py: "control.raise_event($SRC, $VALUE)",
+    description: "Raises an event in the event bus.",
+    snippet: "raise event src value",
+  }),
+  def({
+    type: "control_on_event",
+    category: C,
+    json: eventJson("on event from %1 with value %2", [input("SRC", "Number"), input("VALUE", "Number")]),
+    shadows: { SRC: eventSourceShadow(), VALUE: eventValueShadow() },
+    ts: "control.onEvent($SRC, $VALUE, function () {\n$HANDLER\n})",
+    py: "def on_event():\n$HANDLER\ncontrol.on_event($SRC, $VALUE, on_event)",
+    description: "Registers an event handler.",
+    snippet: "on event src value",
+    topLevel: true,
+  }),
+  def({
+    type: "control_event_timestamp",
+    category: C,
+    json: reporterJson("event timestamp", [], "Number"),
+    ts: "control.eventTimestamp()",
+    py: "control.event_timestamp()",
+    description: "Gets the timestamp of the last event executed on the bus",
+    snippet: "event timestamp",
+  }),
+  def({
+    type: "control_event_value",
+    category: C,
+    json: reporterJson("event value", [], "Number"),
+    ts: "control.eventValue()",
+    py: "control.event_value()",
+    description: "Gets the value of the last event executed on the bus",
+    snippet: "event value",
+  }),
+];
+
+export const CONTROL_MORE_BLOCKS: CatalogBlockSpec[] = [
+  def({
+    type: "control_event_value_id",
+    category: MORE,
+    json: reporterJson("%1", [dropdown("VALUE", EVENT_VALUES)], "Number"),
+    ts: "$VALUE",
+    py: "$VALUE",
+    order: "MEMBER",
+    description: "Returns the value of a C++ runtime constant",
+    snippet: "EventBusValue",
+    code: "EventBusValue.MICROBIT_EVT_ANY",
+  }),
+  def({
+    type: "control_event_source_id",
+    category: MORE,
+    json: reporterJson("%1", [dropdown("SOURCE", EVENT_SOURCES)], "Number"),
+    ts: "$SOURCE",
+    py: "$SOURCE",
+    order: "MEMBER",
+    description: "Returns the value of a C++ runtime constant",
+    snippet: "EventBusSource",
+    code: "EventBusSource.MICROBIT_ID_BUTTON_A",
+  }),
+  def({
+    type: "control_device_name",
+    category: MORE,
+    json: reporterJson("device name", [], "String"),
+    ts: "control.deviceName()",
+    py: "control.device_name()",
+    description: "Make a friendly name for the device based on its serial number",
+    snippet: "device name",
+  }),
+  def({
+    type: "control_device_serial_number",
+    category: MORE,
+    json: reporterJson("device serial number", [], "Number"),
+    ts: "control.deviceSerialNumber()",
+    py: "control.device_serial_number()",
+    description: "Derive a unique, consistent serial number of this device from internal data.",
+    snippet: "device serial number",
+  }),
+];

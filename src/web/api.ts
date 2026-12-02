@@ -55,6 +55,8 @@ export interface KnowledgeVersion {
   id: string; source_id: string; number: number; status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
   filename: string | null; media_type: string | null; byte_size: number; source_url: string | null; max_pages: number | null;
   chunk_count: number; error: string | null; storage_path: string | null; created_at: string; completed_at: string | null;
+  /** Stamped by each server-side reading step; a stale one means the reading stopped and can resume. */
+  heartbeat_at?: string | null;
 }
 export interface KnowledgeSource {
   id: string; org_id: string; base_id: string; title: string; kind: SourceKind; category: Category | null; application: string | null;

@@ -8,6 +8,7 @@
 //   delete_source { source_id }
 //   view          { version_id }      → { text, chunk_count, truncated }  extracted text, chunks joined in order
 //   search        { agent_id, query, category?, application?, page_url?, limit? }  (all active content)
+//   embed_step    { version_id }      internal only (service-role bearer): next embedding step
 import { admin, body, caller, HttpError, json, requireRole, serve } from "../_shared/http.ts";
 import { chunk, crawl, embed, extractDocx, extractPdf, extractPptx, splitMarkdown, type Section } from "../_shared/knowledge.ts";
 
@@ -20,6 +21,14 @@ const KINDS = { md: "text/markdown", markdown: "text/markdown", txt: "text/plain
   pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation" } as const;
 
 serve(async (req) => {
+  // Internal: the workspace's next embedding step, sent by this function to itself (see chain).
+  const bearer = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "").trim();
+  if (sameSecret(bearer, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "")) {
+    const step = await body<Record<string, unknown>>(req);
+    if (step.action !== "embed_step") throw new HttpError(400, "Unknown action");
+    EdgeRuntime.waitUntil(pumpStep(String(step.org_id ?? ""), String(step.token ?? "")));
+    return json({ ok: true }, 202);
+  }
   const { db, userId } = await caller(req);
   const b = await body<Record<string, any>>(req);
   const orgId = String(b.org_id ?? "");
@@ -84,8 +93,20 @@ serve(async (req) => {
     }
     case "ingest": {
       await requireRole(db, userId, orgId, ["owner", "admin"]);
-      const { data: v } = await sb.from("knowledge_versions").select("id, status, source_id").eq("org_id", orgId).eq("id", b.version_id).maybeSingle();
+      const { data: v } = await sb.from("knowledge_versions").select("id, status, source_id, chunk_count").eq("org_id", orgId).eq("id", b.version_id).maybeSingle();
       if (!v) throw new HttpError(404, "Version not found");
+      if (v.status === "running") {
+        // Passages stored: make sure the workspace pump is running (a no-op when it is).
+        if ((v.chunk_count ?? 0) > 0) {
+          EdgeRuntime.waitUntil(startPump(orgId));
+          return json({ ok: true, resumed: true });
+        }
+        // Stopped before every passage was stored: read it again.
+        if (await claimStale(v.id, PREPARE_STALE_MS)) {
+          EdgeRuntime.waitUntil(ingest(v.id));
+          return json({ ok: true, resumed: true });
+        }
+      }
       const { count } = await sb.from("knowledge_versions").select("id", { count: "exact", head: true }).eq("source_id", v.source_id).eq("status", "running");
       if (count) throw new HttpError(409, "This source is already being read");
       await sb.from("knowledge_versions").update({ status: "queued", error: null }).eq("id", v.id);
@@ -156,12 +177,31 @@ export function toCitation(r: Record<string, any>) {
   };
 }
 
-/** Extract → chunk → embed → activate. A failed replacement keeps the previous active version. */
+/**
+ * Ingestion runs in two phases so no single request goes over the Edge Function CPU limit (2 s),
+ * which built-in gte-small embeddings exceed after a handful of passages:
+ *   1. ingest(): extract → chunk → store passages without embeddings (one per version).
+ *   2. The workspace pump (pumpStep): one chain of short requests per workspace that embeds stored
+ *      passages oldest version first and activates each version when its passages are done. One
+ *      chain, not one per version: concurrent requests share workers, and a worker over its CPU
+ *      limit stops every chain on it.
+ * A failed replacement keeps the previous active version.
+ */
 async function ingest(versionId: string) {
   const sb = admin();
-  const { data: v } = await sb.from("knowledge_versions").select("*, knowledge_sources!inner(kind, title)").eq("id", versionId).single();
+  // Two queries, not an embed: knowledge_sources also points back at versions (active/published),
+  // so `knowledge_sources!inner(...)` is ambiguous to PostgREST and returns no row.
+  const { data: v, error: readErr } = await sb.from("knowledge_versions").select("*").eq("id", versionId).single();
+  if (readErr) console.error("ingest: version read failed", versionId, readErr.message);
   if (!v || v.status === "cancelled") return;
-  await sb.from("knowledge_versions").update({ status: "running", attempts: (v.attempts ?? 0) + 1 }).eq("id", v.id);
+  const { data: src, error: srcErr } = await sb.from("knowledge_sources").select("kind, title").eq("id", v.source_id).single();
+  if (srcErr || !src) {
+    await fail(v.id, new Error("The source for this document is missing"));
+    return;
+  }
+  v.knowledge_sources = src;
+  // chunk_count stays 0 until every passage is stored: embedding steps never finish a version before that.
+  await sb.from("knowledge_versions").update({ status: "running", attempts: (v.attempts ?? 0) + 1, error: null, chunk_count: 0, heartbeat_at: new Date().toISOString() }).eq("id", v.id);
   const stillWanted = async () => (await sb.from("knowledge_versions").select("status").eq("id", v.id).single()).data?.status === "running";
   try {
     const kind = v.knowledge_sources.kind as string;
@@ -183,24 +223,131 @@ async function ingest(versionId: string) {
     }
     const chunks = chunk(sections);
     if (!chunks.length) throw new Error("No text found to learn from");
-    for (let i = 0; i < chunks.length; i += 20) {
+    // A retry starts clean: passages from an earlier attempt may belong to an older file.
+    await sb.from("knowledge_chunks").delete().eq("version_id", v.id);
+    for (let i = 0; i < chunks.length; i += 200) {
       if (!(await stillWanted())) return;
-      const batch = chunks.slice(i, i + 20);
-      const rows = [];
-      for (const [j, c] of batch.entries()) {
-        rows.push({ org_id: v.org_id, version_id: v.id, ordinal: i + j, title: c.title, url: c.url, location: c.location, content: c.content,
-          embedding: JSON.stringify(await embed(c.content)) });
-      }
+      const rows = chunks.slice(i, i + 200).map((c, j) => ({
+        org_id: v.org_id, version_id: v.id, ordinal: i + j, title: c.title, url: c.url, location: c.location, content: c.content,
+      }));
       const { error } = await sb.from("knowledge_chunks").upsert(rows, { onConflict: "version_id,ordinal" });
       if (error) throw new Error(error.message);
     }
-    if (!(await stillWanted())) return;
-    await sb.from("knowledge_versions").update({ status: "succeeded", chunk_count: chunks.length, completed_at: new Date().toISOString(), error: null }).eq("id", v.id);
-    // Activate; publication is never inherited by a new version.
-    await sb.from("knowledge_sources").update({ active_version_id: v.id, published_version_id: null }).eq("id", v.source_id);
+    await sb.from("knowledge_versions").update({ chunk_count: chunks.length, heartbeat_at: new Date().toISOString() }).eq("id", v.id);
   } catch (e) {
-    const message = e instanceof Error ? e.message : "Reading failed";
-    await sb.from("knowledge_versions").update({ status: "failed", error: message.slice(0, 1000), completed_at: new Date().toISOString() }).eq("id", v.id);
-    await sb.from("knowledge_chunks").delete().eq("version_id", v.id);
+    await fail(v.id, e);
+    return;
   }
+  // Embedding happens in the workspace pump, in fresh requests with their own CPU budget.
+  await startPump(v.org_id);
+}
+
+/** Wall-clock budget per pump step (one embedding is ~0.3-0.5 s of CPU; the limit is 2 s). */
+const STEP_BUDGET_MS = 900;
+/** A version still being read (passages not all stored) is restarted after this long without news. */
+const PREPARE_STALE_MS = 180_000;
+
+/** The oldest version of the workspace whose passages are stored and still being embedded. */
+async function nextVersion(orgId: string) {
+  const { data } = await admin().from("knowledge_versions").select("id, source_id").eq("org_id", orgId).eq("status", "running")
+    .gt("chunk_count", 0).order("created_at", { ascending: true }).limit(1).maybeSingle();
+  return data as { id: string; source_id: string } | null;
+}
+
+const takeLease = async (orgId: string, token: string) =>
+  (await admin().rpc("knowledge_pump_lease", { org: orgId, token })).data === true;
+
+/**
+ * One pump step: holding the workspace lease, embed passages for about STEP_BUDGET_MS (oldest
+ * version first, activating each version as it completes), then hand on to the next step.
+ */
+async function pumpStep(orgId: string, token: string) {
+  if (!orgId || !token || !(await takeLease(orgId, token))) return; // another pump is working here
+  const sb = admin();
+  const started = Date.now();
+  let done = 0;
+  while (Date.now() - started < STEP_BUDGET_MS) {
+    const v = await nextVersion(orgId);
+    if (!v) break;
+    const { data: rows, error } = await sb.from("knowledge_chunks").select("id, content").eq("version_id", v.id)
+      .is("embedding", null).order("ordinal", { ascending: true }).limit(4);
+    if (error) { await fail(v.id, new Error(error.message)); continue; }
+    if (!rows?.length) { await finish(v.id, v.source_id); continue; }
+    await sb.from("knowledge_versions").update({ heartbeat_at: new Date().toISOString() }).eq("id", v.id);
+    try {
+      for (const r of rows) {
+        const { error: upErr } = await sb.from("knowledge_chunks").update({ embedding: JSON.stringify(await embed(r.content)) }).eq("id", r.id);
+        if (upErr) throw new Error(upErr.message);
+        done++;
+        if (Date.now() - started >= STEP_BUDGET_MS) break;
+      }
+    } catch (e) {
+      await fail(v.id, e);
+    }
+  }
+  if (done) console.log("knowledge: embedded", done, "passages in", Date.now() - started, "ms");
+  if (await nextVersion(orgId)) return void (await chain(orgId, token));
+  await admin().rpc("knowledge_pump_release", { org: orgId, token });
+  // A version stored while this pump was finishing found the lease taken: pick it up now.
+  if (await nextVersion(orgId)) await startPump(orgId);
+}
+
+async function finish(versionId: string, sourceId: string) {
+  const sb = admin();
+  const { count } = await sb.from("knowledge_chunks").select("id", { count: "exact", head: true }).eq("version_id", versionId);
+  // Only a running version finishes (it may have been cancelled meanwhile).
+  const { data: won } = await sb.from("knowledge_versions").update({ status: "succeeded", chunk_count: count ?? 0, completed_at: new Date().toISOString(), error: null })
+    .eq("id", versionId).eq("status", "running").select("id");
+  if (!won?.length) return;
+  // Activate; publication is never inherited by a new version.
+  await sb.from("knowledge_sources").update({ active_version_id: versionId, published_version_id: null }).eq("id", sourceId);
+}
+
+async function fail(versionId: string, e: unknown) {
+  const sb = admin();
+  const message = e instanceof Error ? e.message : "Reading failed";
+  await sb.from("knowledge_versions").update({ status: "failed", error: message.slice(0, 1000), completed_at: new Date().toISOString() }).eq("id", versionId);
+  await sb.from("knowledge_chunks").delete().eq("version_id", versionId);
+}
+
+/** Start the workspace pump. A no-op when one is already running (it holds the lease). */
+const startPump = (orgId: string) => chain(orgId, crypto.randomUUID());
+
+/**
+ * Hand the next pump step to a new request of this function (service-role, internal only). If that
+ * fails, the lease lapses after 30 s and the next ingest call (the dashboard asks while it waits)
+ * starts a new pump.
+ */
+async function chain(orgId: string, token: string) {
+  // A worker being recycled can drop the request in flight: try again briefly before giving up.
+  for (const wait of [0, 250, 750, 1500]) {
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/knowledge`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "embed_step", org_id: orgId, token }),
+    }).catch((e) => (console.error("knowledge: next step request failed", e instanceof Error ? e.message : e), null));
+    if (res?.ok) return;
+    if (res) console.error("knowledge: next step refused", res.status);
+  }
+  console.error("knowledge: could not start the next embedding step", orgId);
+}
+
+/**
+ * Take over a version whose reading stopped: stamps the heartbeat only if it is still stale, so of
+ * several callers exactly one wins.
+ */
+async function claimStale(versionId: string, staleMs: number) {
+  const cutoff = new Date(Date.now() - staleMs).toISOString();
+  const { data } = await admin().from("knowledge_versions").update({ heartbeat_at: new Date().toISOString() })
+    .eq("id", versionId).eq("status", "running").or(`heartbeat_at.is.null,heartbeat_at.lt.${cutoff}`).select("id");
+  return (data?.length ?? 0) > 0;
+}
+
+/** Constant-time comparison for the internal service-role call. */
+function sameSecret(a: string, b: string) {
+  if (!a || !b || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
 }

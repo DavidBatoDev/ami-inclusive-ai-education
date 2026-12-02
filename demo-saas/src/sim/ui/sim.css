@@ -1,0 +1,688 @@
+/* ------------------------------------------------------------------ */
+/* Simulator panel (lives inside the editor's #simulator column)       */
+/* ------------------------------------------------------------------ */
+
+#simulator-board-area.sim-panel {
+  box-sizing: border-box;
+  width: 100%;
+  /* Board at x16 / y16 in the column; the right side leaves room for the column's collapse tab. */
+  padding: 16px 25px 16px 16px;
+  font-family: "Segoe UI", Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  color: rgba(0, 0, 0, 0.87);
+}
+
+.sim-panel-content {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.sim-boards {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+}
+
+.sim-boards > .sim-board {
+  flex: 1 1 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Board                                                               */
+/* ------------------------------------------------------------------ */
+
+.sim-board {
+  position: relative;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.sim-board-label {
+  margin: 0 0 6px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  color: rgba(0, 0, 0, 0.6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sim-board-stage {
+  position: relative;
+  perspective: 1100px;
+  /* Matches the board's 30-unit corner radius (500 x 408 units). */
+  border-radius: 6% / 7.35%;
+  outline: none;
+}
+
+.sim-board-stage:focus-visible {
+  outline: 2px solid #3454d1;
+  outline-offset: 3px;
+}
+
+.sim-board-tilt {
+  transform-origin: 50% 50%;
+  transition: transform 80ms linear;
+}
+
+.sim-board.is-shaking .sim-board-tilt {
+  animation: sim-shake 0.45s ease-in-out;
+}
+
+@keyframes sim-shake {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  12% {
+    translate: -3% 1%;
+  }
+  26% {
+    translate: 3% -1.2%;
+  }
+  40% {
+    translate: -2.6% 0.6%;
+  }
+  54% {
+    translate: 2.4% -0.8%;
+  }
+  68% {
+    translate: -1.6% 0.4%;
+  }
+  82% {
+    translate: 1% 0;
+  }
+}
+
+.sim-board-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 500 / 408;
+  overflow: visible;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sim-board-svg.is-tiltable {
+  cursor: grab;
+  touch-action: none;
+}
+
+.sim-board-svg.is-tilting {
+  cursor: grabbing;
+}
+
+/* Interactive parts drawn inside the board SVG. */
+.sim-part {
+  cursor: pointer;
+  outline: none;
+  touch-action: none;
+}
+
+.sim-part:focus {
+  outline: none;
+}
+
+.sim-part:focus-visible .sim-focus-ring {
+  opacity: 1;
+}
+
+.sim-focus-ring {
+  pointer-events: none;
+}
+
+/* Buttons A, B, A+B */
+.sim-btn .sim-btn-housing {
+  transition: fill 80ms linear;
+}
+
+.sim-btn:hover .sim-btn-housing {
+  fill: #a9a9a9;
+}
+
+.sim-btn[data-pressed="true"] .sim-btn-housing {
+  fill: #6a6a6a;
+}
+
+.sim-btn .sim-btn-cap {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 60ms linear;
+}
+
+.sim-btn[data-pressed="true"] .sim-btn-cap {
+  transform: scale(0.88);
+}
+
+/* Logo touch sensor */
+.sim-logo:hover .sim-logo-fill {
+  fill-opacity: 0.18;
+}
+
+.sim-logo[data-pressed="true"] .sim-logo-fill {
+  fill-opacity: 0.5;
+}
+
+/* Pins 0, 1, 2 */
+.sim-pin .sim-pin-shade {
+  pointer-events: none;
+}
+
+.sim-pin:hover .sim-pin-shade {
+  fill: #ffffff;
+  fill-opacity: 0.16;
+}
+
+.sim-pin[data-pressed="true"] .sim-pin-shade {
+  fill: #000000;
+  fill-opacity: 0.26;
+}
+
+/* Sensor controls */
+.sim-slider {
+  cursor: ns-resize;
+}
+
+.sim-compass {
+  cursor: grab;
+}
+
+.sim-compass.is-dragging {
+  cursor: grabbing;
+}
+
+.sim-shake:hover .sim-shake-bg {
+  fill: #f1f1f1;
+}
+
+.sim-shake[data-pressed="true"] .sim-shake-bg {
+  fill: #d4d4d4;
+}
+
+/* Gesture picker (HTML, over the top-right corner of the board) */
+.sim-gesture {
+  position: absolute;
+  top: 2.6%;
+  right: 2.4%;
+  z-index: 1;
+}
+
+.sim-gesture-select {
+  appearance: none;
+  -webkit-appearance: none;
+  box-sizing: border-box;
+  max-width: 34cqw;
+  margin: 0;
+  padding: 0.28em 1.9em 0.28em 0.8em;
+  border: 1px solid rgba(0, 0, 0, 0.28);
+  border-radius: 999px;
+  background-color: #ffffff;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23555' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.7em center;
+  background-size: 0.75em auto;
+  color: #333333;
+  font: 700 max(10px, 2.7cqw) / 1.2 "Segoe UI", Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  cursor: pointer;
+}
+
+.sim-gesture-select:hover {
+  background-color: #f1f1f1;
+}
+
+.sim-gesture-select:focus-visible {
+  outline: 2px solid #3fa9ff;
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Toolbar                                                             */
+/* ------------------------------------------------------------------ */
+
+.sim-toolbar {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  margin-top: 18px;
+}
+
+.sim-tb-group {
+  display: inline-flex;
+}
+
+.sim-tb-btn {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #e0e1e2;
+  color: #676768;
+  cursor: pointer;
+  line-height: 1;
+  transition: background-color 0.1s ease, color 0.1s ease;
+}
+
+.sim-tb-group > .sim-tb-btn:first-child {
+  border-top-left-radius: 4.5px;
+  border-bottom-left-radius: 4.5px;
+}
+
+.sim-tb-group > .sim-tb-btn:last-child {
+  border-top-right-radius: 4.5px;
+  border-bottom-right-radius: 4.5px;
+}
+
+/* The run group ends square, as in the editor this is modelled on. */
+.sim-tb-group--run > .sim-tb-btn:last-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.sim-tb-btn:hover {
+  background: #cacbcd;
+  color: rgba(0, 0, 0, 0.8);
+}
+
+.sim-tb-btn:active {
+  background: #babbbc;
+  color: rgba(0, 0, 0, 0.9);
+}
+
+.sim-tb-btn.is-active {
+  background: #c0c1c2;
+  color: rgba(0, 0, 0, 0.85);
+}
+
+.sim-tb-btn.is-active:hover {
+  background: #b4b5b6;
+}
+
+.sim-tb-btn:focus {
+  outline: none;
+}
+
+.sim-tb-btn:focus-visible {
+  position: relative;
+  z-index: 1;
+  box-shadow: inset 0 0 0 2px #3454d1;
+}
+
+.sim-tb-btn svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+}
+
+.sim-tb-play {
+  color: #248624;
+}
+
+.sim-tb-play:hover,
+.sim-tb-play:active {
+  color: #1b6e1b;
+}
+
+/* ------------------------------------------------------------------ */
+/* Error / notice box                                                  */
+/* ------------------------------------------------------------------ */
+
+.sim-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 4.5px;
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.sim-message--error {
+  background: #fff6f6;
+  color: #9f3a38;
+  box-shadow: inset 0 0 0 1px #e0b4b4;
+}
+
+.sim-message-icon {
+  flex: none;
+  margin-top: 2px;
+  color: #db2828;
+}
+
+.sim-message-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: pre-wrap;
+}
+
+.sim-message-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #9f3a38;
+  cursor: pointer;
+}
+
+.sim-message-close:hover {
+  background: rgba(159, 58, 56, 0.12);
+}
+
+.sim-message-close:focus-visible {
+  outline: 2px solid #3454d1;
+  outline-offset: 1px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Serial data                                                         */
+/* ------------------------------------------------------------------ */
+
+.sim-serial-toggle {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  margin: 14px 0 0;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 4.5px;
+  background: #e0e1e2;
+  color: rgba(0, 0, 0, 0.6);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background-color 0.1s ease, color 0.1s ease;
+}
+
+.sim-serial-toggle:hover {
+  background: #cacbcd;
+  color: rgba(0, 0, 0, 0.8);
+}
+
+.sim-serial-toggle:active,
+.sim-serial-toggle.is-open {
+  background: #c0c1c2;
+  color: rgba(0, 0, 0, 0.85);
+}
+
+.sim-serial-toggle:focus {
+  outline: none;
+}
+
+.sim-serial-toggle:focus-visible {
+  box-shadow: inset 0 0 0 2px #3454d1;
+}
+
+.sim-serial-toggle-icon {
+  flex: none;
+}
+
+.sim-serial-toggle-label {
+  font-weight: 700;
+}
+
+.sim-serial-toggle-sub {
+  font-weight: 400;
+  opacity: 0.8;
+}
+
+.sim-serial {
+  display: flex;
+  flex-direction: column;
+  margin-top: 12px;
+  border-radius: 4.5px;
+  overflow: hidden;
+  background: #1e1e1e;
+  color: #d4d4d4;
+}
+
+.sim-serial-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 6px 0 12px;
+  background: #2d2d2d;
+  color: #ffffff;
+  font-size: 13px;
+}
+
+.sim-serial-title {
+  font-weight: 700;
+}
+
+.sim-serial-sources {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.sim-serial-source {
+  height: 22px;
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #c8c8c8;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.sim-serial-source:hover {
+  background: #3c3c3c;
+  color: #ffffff;
+}
+
+.sim-serial-source.is-selected {
+  background: #4a4a4a;
+  color: #ffffff;
+}
+
+.sim-serial-source:focus-visible,
+.sim-serial-close:focus-visible {
+  outline: 2px solid #3fa9ff;
+  outline-offset: 1px;
+}
+
+.sim-serial-count {
+  margin-left: auto;
+  color: #9d9d9d;
+  font-size: 12px;
+}
+
+.sim-serial-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #c8c8c8;
+  cursor: pointer;
+}
+
+.sim-serial-close:hover {
+  background: #3c3c3c;
+  color: #ffffff;
+}
+
+.sim-serial-log {
+  box-sizing: border-box;
+  height: 180px;
+  padding: 8px 12px;
+  overflow-y: auto;
+  font: 13px / 1.45 Menlo, Monaco, Consolas, "Courier New", monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  scrollbar-color: #555555 transparent;
+  outline: none;
+}
+
+.sim-serial-log:focus-visible {
+  box-shadow: inset 0 0 0 2px #3fa9ff;
+}
+
+.sim-serial-empty {
+  color: #8a8a8a;
+  font-family: "Segoe UI", Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+.sim-chart {
+  padding: 10px 12px 8px;
+  border-bottom: 1px solid #333333;
+}
+
+.sim-chart-plot {
+  position: relative;
+  height: 70px;
+  padding-left: 0;
+}
+
+.sim-chart-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.sim-chart-axis {
+  position: absolute;
+  left: 2px;
+  padding: 0 3px;
+  border-radius: 2px;
+  background: rgba(30, 30, 30, 0.85);
+  color: #9d9d9d;
+  font: 10px / 14px Menlo, Monaco, Consolas, "Courier New", monospace;
+  pointer-events: none;
+}
+
+.sim-chart-axis--max {
+  top: -2px;
+}
+
+.sim-chart-axis--min {
+  bottom: -2px;
+}
+
+.sim-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.sim-chart-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.sim-chart-swatch {
+  flex: none;
+  width: 10px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.sim-chart-name {
+  color: #c8c8c8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sim-chart-value {
+  color: #ffffff;
+  font-family: Menlo, Monaco, Consolas, "Courier New", monospace;
+}
+
+/* ------------------------------------------------------------------ */
+/* Fullscreen                                                          */
+/* ------------------------------------------------------------------ */
+
+.sim-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 56px 24px 24px;
+  background: #fdfdff;
+  font-family: "Segoe UI", Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  color: rgba(0, 0, 0, 0.87);
+  outline: none;
+  overflow: auto;
+}
+
+.sim-fullscreen-title {
+  position: absolute;
+  top: 16px;
+  left: 24px;
+  right: 24px;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 24px;
+  color: rgba(0, 0, 0, 0.6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sim-fullscreen-content {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: min(92vw, calc((100vh - 170px) * 1.2255));
+  min-width: 260px;
+}
+
+.sim-fullscreen-content--multi {
+  width: min(96vw, calc((100vh - 200px) * 2.451 + 8px));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sim-board-tilt,
+  .sim-btn .sim-btn-cap,
+  .sim-btn .sim-btn-housing {
+    transition: none;
+  }
+
+  .sim-board.is-shaking .sim-board-tilt {
+    animation: none;
+  }
+}

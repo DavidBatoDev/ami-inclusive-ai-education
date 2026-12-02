@@ -1,0 +1,590 @@
+/*
+ * Blocks editor look: overrides on top of Blockly's own CSS (which Blockly prepends to
+ * <head>, so these rules win at equal specificity). Selectors that start with
+ * ".codebit-renderer.codebit-theme" mirror the ones Blockly generates for the renderer.
+ */
+
+/* ------------------------------------------------------------------ */
+/* Host                                                                */
+/* ------------------------------------------------------------------ */
+
+.cb-blocks-host {
+  overflow: hidden;
+  background: #ecf0f1;
+}
+
+.cb-blocks-host > .injectionDiv {
+  width: 100%;
+  height: 100%;
+}
+
+.cb-blocks-host .blocklySvg:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* ------------------------------------------------------------------ */
+/* Blocks                                                              */
+/* ------------------------------------------------------------------ */
+
+/* Text inside the white number/text pills and other editable fields: black. */
+.codebit-renderer.codebit-theme .blocklyEditableField > text,
+.codebit-renderer.codebit-theme .blocklyNonEditableField > text,
+.codebit-renderer.codebit-theme .blocklyEditableField > g > text,
+.codebit-renderer.codebit-theme .blocklyNonEditableField > g > text {
+  fill: #000;
+}
+
+/* Dropdown labels stay white on their darker shade. */
+.codebit-renderer.codebit-theme .blocklyEditableField > text.blocklyDropdownText,
+.codebit-renderer.codebit-theme .blocklyNonEditableField > text.blocklyDropdownText {
+  fill: #fff;
+}
+
+/* Quotes around text values: lighter and raised, as in the reference editor. */
+.codebit-renderer.codebit-theme .blocklyText .cbTextQuote {
+  font-weight: 400;
+  fill-opacity: 0.55;
+}
+
+.codebit-renderer.codebit-theme .blocklyHtmlInput {
+  color: #000;
+  font-family: "Monaco", "Menlo", "Ubuntu Mono", "Consolas", "source-code-pro", monospace;
+  font-weight: 700;
+}
+
+/* Selected block: 3px yellow outline instead of the zelos glow. */
+.codebit-renderer.codebit-theme .blocklySelected > .blocklyPath.blocklyPathSelected {
+  fill: none;
+  filter: none;
+  stroke: #fff200;
+  stroke-width: 3px;
+}
+
+/* No hover outline on picture fields (LED grids, melody preview). */
+.codebit-renderer.codebit-theme .blocklyDraggable:not(.blocklyDisabled) .cbLedField.blocklyEditableField:not(.blocklyEditing):hover > rect,
+.codebit-renderer.codebit-theme .blocklyDraggable:not(.blocklyDisabled) .cbMelodyField.blocklyEditableField:not(.blocklyEditing):hover > rect {
+  stroke: none;
+}
+
+/* Blocks outside every event, "on start", "forever" and function: faded with a hatch. */
+.codebit-renderer.codebit-theme .cbOrphan .blocklyPath:not(.blocklyPathSelected) {
+  mask: var(--cb-orphan-mask);
+}
+
+.codebit-renderer.codebit-theme .cbOrphan .blocklyText {
+  fill-opacity: 0.85;
+}
+
+/* Blockly loads these cursors and sprites from its remote media folder; keep everything local. */
+.blocklyDragging.blocklyDraggingDelete,
+.blocklyDragging.blocklyDraggingDelete .blocklyField,
+.blocklyDragging.blocklyDraggingDelete .blocklyPath {
+  cursor: grabbing;
+}
+
+.blocklyMenuItemSelected .blocklyMenuItemCheckbox {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3 3 7-7' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    no-repeat center / 14px 14px;
+  float: left;
+  margin-left: -24px;
+  width: 16px;
+  height: 16px;
+  position: static;
+  display: block;
+}
+
+.blocklyWidgetDiv .blocklyMenuItemSelected .blocklyMenuItemCheckbox {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3 3 7-7' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* ------------------------------------------------------------------ */
+/* Scrollbars                                                          */
+/* ------------------------------------------------------------------ */
+
+.cb-blocks-host .blocklyScrollbarHandle {
+  fill: #c8c8c8;
+  fill-opacity: 1;
+}
+
+.cb-blocks-host .blocklyScrollbarHorizontal:hover .blocklyScrollbarHandle,
+.cb-blocks-host .blocklyScrollbarVertical:hover .blocklyScrollbarHandle {
+  fill: #b4b4b4;
+}
+
+/* ------------------------------------------------------------------ */
+/* Flyout                                                              */
+/* ------------------------------------------------------------------ */
+
+.cbFlyoutTitle__text {
+  fill: #fff;
+  font-family: var(--mc-font, "Segoe UI", Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif);
+  font-size: 24.5px;
+  font-weight: 700;
+}
+
+.cbFlyoutHeading__text {
+  fill: #fff;
+  font-family: var(--mc-font, "Segoe UI", Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif);
+  font-size: 15.5px;
+  font-weight: 700;
+}
+
+.cbFlyoutHeading__line {
+  stroke: #fff;
+  stroke-width: 1px;
+  stroke-dasharray: 1 2;
+  shape-rendering: crispEdges;
+}
+
+/* "Make a Variable..." / "Make a Function...": dark button with a purple outline. */
+.cb-blocks-host .cbFlyoutButton {
+  cursor: pointer;
+}
+
+.cb-blocks-host .cbFlyoutButton .blocklyFlyoutButtonShadow {
+  display: none;
+}
+
+.cb-blocks-host .cbFlyoutButton .blocklyFlyoutButtonBackground {
+  fill: #4b4b4b;
+  stroke: #6633cc;
+  stroke-width: 2px;
+}
+
+.cb-blocks-host .cbFlyoutButton:hover .blocklyFlyoutButtonBackground {
+  fill: #5c5c5c;
+}
+
+.cb-blocks-host .cbFlyoutButton:active .blocklyFlyoutButtonBackground {
+  fill: #3e3e3e;
+}
+
+.codebit-renderer.codebit-theme .cbFlyoutButton > .blocklyText {
+  fill: #fff;
+  font-family: var(--mc-font, "Segoe UI", Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif);
+  font-size: 15.5px;
+  font-weight: 400;
+}
+
+/* ------------------------------------------------------------------ */
+/* Context menus (white list, 13px rows)                               */
+/* ------------------------------------------------------------------ */
+
+.blocklyWidgetDiv .blocklyMenu.blocklyContextMenu {
+  min-width: 143px;
+  /* Keeps the first row out from under the pointer, so releasing the right-click never picks it. */
+  padding: 2px 0;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2), 0 0 1px rgba(0, 0, 0, 0.25);
+  font: 400 13px var(--mc-font, "Segoe UI", Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif);
+}
+
+/* The renderer's block font would otherwise reach the menu rows. */
+.blocklyWidgetDiv.codebit-renderer.codebit-theme .blocklyContextMenu .blocklyMenuItemContent,
+.blocklyWidgetDiv .blocklyContextMenu .blocklyMenuItemContent {
+  font: 400 13px var(--mc-font, "Segoe UI", Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif);
+}
+
+.blocklyWidgetDiv .blocklyContextMenu .blocklyMenuItem {
+  min-width: 0;
+  padding: 11px 15px;
+  color: rgba(0, 0, 0, 0.87);
+  line-height: 16px;
+}
+
+.blocklyWidgetDiv .blocklyContextMenu .blocklyMenuItemHighlight {
+  background-color: #f2f2f2;
+}
+
+.blocklyWidgetDiv .blocklyContextMenu .blocklyMenuItemDisabled {
+  color: rgba(0, 0, 0, 0.35);
+}
+
+.blocklyWidgetDiv .blocklyContextMenu .blocklyShortcutContainer .blocklyShortcut {
+  color: rgba(0, 0, 0, 0.4);
+}
+
+/* ------------------------------------------------------------------ */
+/* Field editors in the drop-down                                      */
+/* ------------------------------------------------------------------ */
+
+.blocklyDropDownDiv.cbSliderEditor-host,
+.blocklyDropDownDiv.cbMelodyEditor-host {
+  border-radius: 4px;
+  padding: 0;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+.blocklyDropDownContent.cbMelodyEditor,
+.blocklyDropDownContent.cbPianoEditor,
+.blocklyDropDownContent.cbLedEditor {
+  max-height: none;
+}
+
+/* Icon / arrow pickers: LED previews on the block colour. */
+.cbIconGrid .blocklyFieldGrid {
+  grid-gap: 4px;
+}
+
+.cbIconGrid .blocklyFieldGrid .blocklyFieldGridItem {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border: 2px solid transparent;
+  border-radius: 4px;
+}
+
+.cbIconGrid .blocklyFieldGrid .blocklyFieldGridItem:hover {
+  background-color: rgba(255, 255, 255, 0.18);
+}
+
+.cbIconGrid .blocklyFieldGrid .blocklyFieldGridItem.blocklyFieldGridItemSelected {
+  border-color: #fff;
+  background-color: rgba(0, 0, 0, 0.2);
+}
+
+.cbIconGrid .blocklyFieldGrid .blocklyFieldGridItem:focus-visible {
+  box-shadow: none;
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+
+/* Number slider (white card under the field). */
+.cbSlider {
+  width: 160px;
+  padding: 12px 16px 16px;
+  background: #fff;
+}
+
+.cbSlider__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 14px;
+  color: #000;
+  font-family: "Monaco", "Menlo", "Ubuntu Mono", "Consolas", "source-code-pro", monospace;
+}
+
+.cbSlider__name {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.cbSlider__value {
+  font-size: 11px;
+}
+
+.cbSlider__input {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 20px;
+  margin: 0;
+  border-radius: 10px;
+  background: var(--cb-slider-colour, #5c2d91);
+  background: color-mix(in srgb, var(--cb-slider-colour, #5c2d91) 78%, #000);
+  cursor: pointer;
+}
+
+.cbSlider__input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  border: 2px solid #ddd;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.cbSlider__input::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border: 2px solid #ddd;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.cbSlider__input::-moz-range-track {
+  height: 20px;
+  border-radius: 10px;
+  background: transparent;
+}
+
+.cbSlider__input:focus-visible {
+  outline: 2px solid var(--mc-focus, #3454d1);
+  outline-offset: 3px;
+}
+
+/* LED grid editor (keyboard). */
+.cbLedEditor__grid {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+}
+
+.cbLedEditor__led {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+}
+
+.cbLedEditor__led--on {
+  background: #fff;
+}
+
+.cbLedEditor__led:focus-visible {
+  outline: 2px solid #fff200;
+  outline-offset: 1px;
+}
+
+/* Piano note picker. */
+.cbPiano {
+  padding: 6px 8px 8px;
+  user-select: none;
+}
+
+.cbPiano__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  color: #fff;
+}
+
+.cbPiano__label {
+  flex: 1;
+  text-align: center;
+  font: 700 14px var(--mc-font, "Segoe UI", Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif);
+}
+
+.cbPiano__nav {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.2);
+  color: #fff;
+  font: 700 20px/1 var(--mc-font, "Segoe UI", Roboto, sans-serif);
+  cursor: pointer;
+}
+
+.cbPiano__nav:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.cbPiano__nav:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.cbPiano__keys {
+  position: relative;
+  height: 112px;
+}
+
+.cbPiano__key {
+  position: absolute;
+  top: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.cbPiano__key--white {
+  z-index: 0;
+  width: 28px;
+  height: 112px;
+  border: 1px solid #555;
+  border-radius: 0 0 4px 4px;
+  background: #fff;
+}
+
+.cbPiano__key--black {
+  z-index: 1;
+  width: 18px;
+  height: 68px;
+  border: 1px solid #000;
+  border-radius: 0 0 3px 3px;
+  background: #222;
+}
+
+.cbPiano__key--white:hover {
+  background: #e6e6e6;
+}
+
+.cbPiano__key--black:hover {
+  background: #555;
+}
+
+.cbPiano__key--white.cbPiano__key--selected {
+  background: #fff200;
+}
+
+.cbPiano__key--black.cbPiano__key--selected {
+  background: #b5ab00;
+}
+
+.cbPiano__key:focus-visible {
+  z-index: 2;
+  outline: 2px solid #fff200;
+  outline-offset: 1px;
+}
+
+/* Melody editor (8 x 8 note grid). */
+.cbMelody {
+  padding: 12px;
+  background: #fff;
+  color: rgba(0, 0, 0, 0.87);
+  font: 400 14px var(--mc-font, "Segoe UI", Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif);
+}
+
+.cbMelody__grid {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cbMelody__row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cbMelody__note {
+  width: 26px;
+  font-weight: 700;
+  font-size: 13px;
+  text-align: right;
+  margin-right: 4px;
+}
+
+.cbMelody__cell {
+  width: 28px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid #c8c8c8;
+  border-radius: 3px;
+  background: #f2f2f2;
+  cursor: pointer;
+}
+
+.cbMelody__cell:hover {
+  border-color: var(--note, #888);
+}
+
+.cbMelody__cell--on {
+  border-color: rgba(0, 0, 0, 0.2);
+}
+
+.cbMelody__cell:focus-visible {
+  outline: 2px solid var(--mc-focus, #3454d1);
+  outline-offset: 1px;
+}
+
+.cbMelody__footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #e9eef2;
+}
+
+.cbMelody__tempo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+  font-weight: 600;
+}
+
+.cbMelody__tempoInput {
+  width: 64px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+  border-radius: 4px;
+  font: inherit;
+  font-weight: 400;
+}
+
+.cbMelody__bpm {
+  color: rgba(0, 0, 0, 0.6);
+  font-weight: 400;
+}
+
+.cbMelody__button {
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 4px;
+  background: #e63022;
+  color: #fff;
+  font: 700 14px var(--mc-font, "Segoe UI", Roboto, sans-serif);
+  cursor: pointer;
+}
+
+.cbMelody__button:hover {
+  background: #cf2a1d;
+}
+
+.cbMelody__button--secondary {
+  background: #e0e1e2;
+  color: rgba(0, 0, 0, 0.75);
+}
+
+.cbMelody__button--secondary:hover {
+  background: #cacbcd;
+}
+
+.cbMelody__button:focus-visible,
+.cbMelody__tempoInput:focus-visible {
+  outline: 2px solid var(--mc-focus, #3454d1);
+  outline-offset: 2px;
+}
+
+/* Melody preview on the block. */
+.codebit-renderer.codebit-theme .cbMelodyField > rect.cbMelodyField__pill {
+  fill: #fff;
+  stroke: rgba(0, 0, 0, 0.15);
+}
+
+.cbMelodyField__glyph {
+  fill: #e63022;
+}
+
+.cbMelodyField__step--rest {
+  stroke: #d0d0d0;
+  stroke-width: 1px;
+}
+
+.cbLedField {
+  cursor: pointer;
+}
+
+/* ------------------------------------------------------------------ */
+/* High contrast                                                       */
+/* ------------------------------------------------------------------ */
+
+body.hc .cb-blocks-host .blocklyMainBackground {
+  fill: #000 !important;
+}
+
+body.hc .cb-blocks-host .blocklyFlyoutBackground {
+  fill: #000 !important;
+  stroke: #fff;
+  stroke-width: 2px;
+}
+
+body.hc .cb-blocks-host .blocklyScrollbarHandle {
+  fill: #fff;
+}

@@ -62,13 +62,15 @@ const SENSITIVE_TERMS = new RegExp(
 export function roleOf(element: Element): string {
   const explicit = element.getAttribute("role");
   if (explicit) return explicit.trim().split(/\s+/)[0]!;
-  if (element.tagName === "A" && !element.hasAttribute("href")) return "generic";
-  if (element.tagName === "INPUT") {
+  // SVG tag names are lowercase ("a", "g"); HTML ones are uppercase.
+  const tag = element.tagName.toUpperCase();
+  if (tag === "A" && !element.hasAttribute("href")) return "generic";
+  if (tag === "INPUT") {
     const type = (element.getAttribute("type") ?? "text").toLowerCase();
     return type === "hidden" ? "generic" : (ROLE_BY_INPUT_TYPE[type] ?? "textbox");
   }
   if (element.getAttribute("contenteditable") === "true") return "textbox";
-  return ROLE_BY_TAG[element.tagName] ?? "generic";
+  return ROLE_BY_TAG[tag] ?? "generic";
 }
 
 export function isInteractive(element: Element): boolean {

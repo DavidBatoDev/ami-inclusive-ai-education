@@ -50,6 +50,24 @@ export function KnowledgeScreen() {
   const reading = list.filter((s) => ACTIVE_STATES.includes(latestVersion(s)?.status ?? "succeeded"));
   usePoll(() => void refreshSources(), 3000, reading.length > 0);
 
+  // Reading runs as a chain of short server steps. If a chain stops (its worker was stopped), the
+  // heartbeat goes stale: ask the server to resume it. The server claims the version, so several
+  // open tabs resume it once; early or duplicate asks are refused harmlessly.
+  const resumed = useRef(new Map<string, number>());
+  useEffect(() => {
+    const now = Date.now();
+    for (const s of reading) {
+      const v = latestVersion(s);
+      if (!v || (v.status !== "running" && v.status !== "queued")) continue;
+      const wait = v.status === "running" && v.chunk_count > 0 ? 60_000 : 200_000;
+      const since = Date.parse(v.heartbeat_at ?? v.created_at);
+      if (now - since < wait || now - (resumed.current.get(v.id) ?? 0) < wait) continue;
+      resumed.current.set(v.id, now);
+      retryVersion(org.id, v.id).catch(() => { /* not stale yet, or not an admin */ });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list]);
+
   // Uploads belong to the screen, so they keep going when the "Add content" dialog closes.
   const uploads = useUploadQueue(org.id, {
     onChange: (id) => { if (id === currentBase.current) void refreshSources(); },

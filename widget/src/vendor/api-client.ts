@@ -6,6 +6,8 @@ import {
   pilotResultDraftSchema,
   pilotSessionSchema,
   pilotTaskDraftSchema,
+  GUIDE_VERSION,
+  type GuideReplanReason,
   type PageObservation,
 } from "./contracts";
 
@@ -84,7 +86,12 @@ export function createPilotClient(options: Options & { publicId: string; token?:
         `${path}/sessions/${segment(session)}/tasks`,
         pilotExecutionSchema,
         "POST",
-        pilotTaskDraftSchema.parse({ message, observation, idempotency_key: key }),
+        pilotTaskDraftSchema.parse({
+          message,
+          observation,
+          idempotency_key: key,
+          guide_version: GUIDE_VERSION,
+        }),
       ),
     execution: (session: string, id: string) =>
       request(`${execution(session, id)}/poll`, pilotExecutionSchema, "POST", {}),
@@ -93,6 +100,7 @@ export function createPilotClient(options: Options & { publicId: string; token?:
     observe: (session: string, id: string, observation: PageObservation) =>
       request(`${execution(session, id)}/observe`, pilotExecutionSchema, "POST", {
         observation: pageObservationSchema.parse(observation),
+        guide_version: GUIDE_VERSION,
       }),
     /** Done or Skip on a hand back; the backend only observes, it never presses the control. */
     handoff: (session: string, id: string, command: string, observation: PageObservation) =>
@@ -129,7 +137,10 @@ export function createPilotClient(options: Options & { publicId: string; token?:
           ...(error ? { error } : {}),
         }),
       ),
-    /** Guide-mode progress: step_done is a cheap write; replan asks the model once for a new plan. */
+    /**
+     * Guide-mode progress: step_done is a cheap write; replan asks the model once for a new plan,
+     * either because a target is missing ("not_found") or the chunk is done ("continue").
+     */
     guideStepDone: (session: string, id: string, index: number, version: number) =>
       request(`${execution(session, id)}/guide`, z.object({ ok: z.boolean() }), "POST", {
         event: "step_done",
@@ -144,12 +155,15 @@ export function createPilotClient(options: Options & { publicId: string; token?:
       index: number,
       version: number,
       observation: PageObservation,
+      reason: GuideReplanReason = "not_found",
     ) =>
       request(`${execution(session, id)}/guide`, pilotExecutionSchema, "POST", {
         event: "replan",
+        reason,
         index,
         version,
         observation: pageObservationSchema.parse(observation),
+        guide_version: GUIDE_VERSION,
       }),
     decide: (
       session: string,

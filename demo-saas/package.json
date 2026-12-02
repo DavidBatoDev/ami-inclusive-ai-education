@@ -1,18 +1,33 @@
 {
-  "name": "ledgerly-demo",
+  "name": "microbit-editor",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
     "preview": "vite preview --port 5500"
   },
-  "devDependencies": {
-    "typescript": "~5.8.3",
-    "vite": "^7.1.0"
-  },
   "dependencies": {
-    "fde-academy": "file:.."
+    "@blockly/block-plus-minus": "^13.5.0",
+    "@blockly/field-bitmap": "^13.5.0",
+    "@blockly/field-grid-dropdown": "^13.5.0",
+    "@blockly/field-slider": "^13.5.0",
+    "acorn": "^8.19.0",
+    "acorn-walk": "^8.3.5",
+    "astring": "^1.9.0",
+    "blockly": "^13.5.0",
+    "monaco-editor": "^0.58.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sucrase": "^3.35.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.1"
   }
 }

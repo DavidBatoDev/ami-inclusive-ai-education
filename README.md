@@ -63,18 +63,18 @@ VITE_SUPABASE_ANON_KEY=<anon key>          # public; row-level security protects
 | `npm run build:widget` | Build the widget and copy it to `public/widget/ami.js` (served with the dashboard) |
 | `npm test` | Vitest (the web app has no tests yet) |
 
-## Demo SaaS (Ledgerly)
+## Demo SaaS (Codebit for micro:bit)
 
-`demo-saas/` is a small invoicing app (Vite + vanilla TypeScript) used as a realistic host page for the Ami widget. It has real URL routes (`/dashboard`, `/customers`, `/customers/:id`, `/invoices`, `/invoices/:id`, `/team`, `/settings`, `/help`), seed data kept in localStorage, and forms that update state and show confirmations, so agent actions are easy to verify.
+`demo-saas/` is Codebit, a block and code editor for the BBC micro:bit modelled on the MakeCode for micro:bit editor (Vite + React 19 + TypeScript, Blockly and Monaco). It is a realistic host page for the Ami widget, with plenty of real controls to point at: a toolbox with drag-and-drop blocks, Blocks/JavaScript/Python views, a running micro:bit simulator (two boards for radio programs), tutorials, and project dialogs. It has real URL routes (`/` home, `/editor` for the current project, `/editor#pub:...` share links) and keeps every project in localStorage, so agent actions are easy to verify. Details: [demo-saas/README.md](demo-saas/README.md).
 
 ```sh
 npm --prefix demo-saas install
 npm run dev                                # or npm run dev:saas; http://localhost:5500
 ```
 
-Ami is installed the same way a customer would do it: the widget `<script>` snippet is pasted into `demo-saas/index.html`. To point Ledgerly at your own deployment, replace that snippet with the one from **Install on your website** in your Ami dashboard. Access control lives on Ami's side (the deployment's allowed origins and rate limits), not in the host page.
+Ami is installed the same way a customer would do it: the widget `<script>` snippet is pasted at the end of `demo-saas/index.html`. To point Codebit at your own deployment, replace that snippet with the one from **Install on your website** in your Ami dashboard. Access control lives on Ami's side (the deployment's allowed origins and rate limits), not in the host page.
 
-Settings > Delete workspace restores the sample data.
+Settings > Reset clears the local projects and settings (every `mb.*` key).
 
 ## Supabase setup
 

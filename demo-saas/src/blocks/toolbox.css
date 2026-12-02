@@ -1,0 +1,335 @@
+/* HTML toolbox (#toolbox) and the JavaScript/Python snippet flyout. */
+
+.cb-toolbox {
+  --cb-toolbox-font: var(--mc-font, "Segoe UI", Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif);
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 200px;
+  min-height: 0;
+  background: #fff;
+  font-family: var(--cb-toolbox-font);
+}
+
+/* ---------- search ---------- */
+
+.cb-toolbox__search {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  height: 40px;
+  border-bottom: 1px solid #e9eef2;
+}
+
+.cb-toolbox__input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0 40px 0 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: rgba(0, 0, 0, 0.87);
+  font: 400 16px var(--cb-toolbox-font);
+  outline: none;
+}
+
+.cb-toolbox__input::placeholder {
+  color: rgba(0, 0, 0, 0.55);
+  opacity: 1;
+}
+
+.cb-toolbox__input:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--mc-focus, #3454d1);
+}
+
+.cb-toolbox__magnifier {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  display: flex;
+  color: rgba(0, 0, 0, 0.6);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+/* ---------- rows ---------- */
+
+.cb-toolbox__list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #c1c1c1 transparent;
+}
+
+.cb-toolbox__row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  margin: 0;
+  padding: 0 8px 0 0;
+  border: 0;
+  border-bottom: 1px solid #e9eef2;
+  border-radius: 0;
+  background: #fff;
+  color: var(--cat);
+  font: 400 18.4px/1 var(--cb-toolbox-font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.cb-toolbox__bar {
+  flex: none;
+  align-self: stretch;
+  width: 12px;
+  background: var(--cat);
+}
+
+.cb-toolbox__icon {
+  display: flex;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0 14px 0 10px;
+}
+
+.cb-toolbox__icon svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
+.cb-toolbox__label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cb-toolbox__row:hover {
+  background: #f2f2f2;
+}
+
+.cb-toolbox__row--selected,
+.cb-toolbox__row--selected:hover {
+  background: var(--cat);
+  color: #fff;
+}
+
+.cb-toolbox__row:focus-visible {
+  outline: 2px solid var(--mc-focus, #3454d1);
+  outline-offset: -2px;
+}
+
+.cb-toolbox__row--selected:focus-visible {
+  outline-color: #fff;
+}
+
+/* Gap and line before Advanced. */
+.cb-toolbox__row--advanced {
+  margin-top: 10px;
+  border-top: 1px solid #e9eef2;
+}
+
+/* ---------- drop a block here to delete it ---------- */
+
+.cb-toolbox__trash {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.86);
+  color: rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+#toolbox[data-drop-delete] .cb-toolbox__trash {
+  display: flex;
+}
+
+/* ---------- snippet flyout (JavaScript / Python views) ---------- */
+
+.cb-snippets {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 100%;
+  z-index: 4;
+  box-sizing: border-box;
+  width: 350px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: #4b4b4b;
+  color: #fff;
+  font-family: var(--cb-toolbox-font);
+  scrollbar-width: thin;
+  scrollbar-color: #8a8a8a transparent;
+}
+
+.cb-snippets__title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 22px 16px 20px 24px;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.cb-snippets__icon {
+  display: flex;
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+.cb-snippets__icon svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+
+.cb-snippets__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cb-snippets__heading {
+  padding: 18px 16px 4px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.cb-snippets__heading > span {
+  padding-bottom: 3px;
+  border-bottom: 1px dotted #fff;
+}
+
+.cb-snippet {
+  padding: 18px 16px;
+  border-bottom: 1px solid #6b6b6b;
+}
+
+.cb-snippets__heading + .cb-snippet {
+  padding-top: 14px;
+}
+
+.cb-snippet__sig {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 42px;
+  margin: 0;
+  padding: 6px 12px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 3px;
+  background: var(--cat);
+  color: #fff;
+  font: 400 18px/1.2 var(--cb-toolbox-font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.cb-snippet__sig:hover {
+  background: color-mix(in srgb, var(--cat) 86%, #fff);
+}
+
+.cb-snippet__sig:active {
+  background: color-mix(in srgb, var(--cat) 86%, #000);
+}
+
+.cb-snippet__sig:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.cb-snippet__param {
+  padding: 3px 8px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--cat) 72%, #000);
+  font: 700 17px/1.2 "Monaco", "Menlo", "Ubuntu Mono", "Consolas", "source-code-pro", monospace;
+}
+
+.cb-snippet__desc {
+  margin: 12px 0 0;
+  color: #fff;
+  font-size: 16px;
+  line-height: 23px;
+}
+
+.cb-snippets__empty {
+  margin: 0;
+  padding: 8px 24px;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 16px;
+}
+
+/* ---------- high contrast ---------- */
+
+body.hc .cb-toolbox {
+  background: #000;
+}
+
+body.hc .cb-toolbox__search {
+  border-bottom-color: #fff;
+}
+
+body.hc .cb-toolbox__input {
+  color: #fff;
+}
+
+body.hc .cb-toolbox__input::placeholder,
+body.hc .cb-toolbox__magnifier {
+  color: #fff;
+}
+
+body.hc .cb-toolbox__row {
+  border-bottom-color: #fff;
+  background: #000;
+  color: #fff;
+}
+
+body.hc .cb-toolbox__icon {
+  color: var(--cat);
+}
+
+body.hc .cb-toolbox__row:hover {
+  background: #333;
+}
+
+body.hc .cb-toolbox__row--selected,
+body.hc .cb-toolbox__row--selected:hover {
+  background: var(--cat);
+  color: #fff;
+}
+
+body.hc .cb-toolbox__row--selected .cb-toolbox__icon {
+  color: #fff;
+}
+
+body.hc .cb-toolbox__row--advanced {
+  border-top-color: #fff;
+}
+
+body.hc .cb-toolbox__trash {
+  background: rgba(0, 0, 0, 0.86);
+  color: #fff;
+}
+
+body.hc .cb-snippets {
+  background: #000;
+  border-right: 2px solid #fff;
+}

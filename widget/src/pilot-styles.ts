@@ -26,12 +26,13 @@ export const PILOT_STYLES = `
 p { margin:0; }
 
 /* Launcher pill */
-.launcher { position:fixed;right:20px;bottom:20px;z-index:2147483000;display:flex;align-items:center;gap:8px;height:48px;padding:0 18px 0 10px;border:1px solid var(--line);border-radius:999px;background:var(--bg);box-shadow:var(--shadow-sm);font-weight:700;transition:transform 180ms ease-out,box-shadow 180ms ease-out; }
+.launcher { position:fixed;right:20px;bottom:var(--dock-bottom,20px);z-index:2147483000;display:flex;align-items:center;gap:8px;height:48px;padding:0 18px 0 10px;border:1px solid var(--line);border-radius:999px;background:var(--bg);box-shadow:var(--shadow-sm);font-weight:700;transition:transform 180ms ease-out,box-shadow 180ms ease-out,bottom 220ms ease-out; }
 .launcher:hover { transform:translateY(-2px);box-shadow:var(--shadow); }
 .launcher svg { height:28px;width:auto;flex:none; }
 
 /* Floating stack */
-.panel { position:fixed;right:20px;bottom:20px;left:auto;z-index:2147483000;width:380px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 40px);display:flex;flex-direction:column;gap:8px;background:transparent;pointer-events:none;padding:0;transition:transform 260ms cubic-bezier(.2,.7,.2,1); }
+/* --dock-bottom: raised above the host page's own bottom-right controls (dock.ts). */
+.panel { position:fixed;right:20px;bottom:var(--dock-bottom,20px);left:auto;z-index:2147483000;width:380px;max-width:calc(100vw - 24px);max-height:calc(100dvh - var(--dock-bottom,20px) - 20px);display:flex;flex-direction:column;gap:8px;background:transparent;pointer-events:none;padding:0;transition:transform 260ms cubic-bezier(.2,.7,.2,1),bottom 220ms ease-out; }
 .panel.left { transform:translateX(var(--swap,0px)); }
 .panel * { box-sizing:border-box;min-width:0; }
 .panel > :not(.pilot-controls) { max-width:100%; }
@@ -79,7 +80,8 @@ p { margin:0; }
 .pilot-alert:empty { display:none; }
 
 /* Step + consent cards */
-.pilot-controls { display:flex;flex-direction:column;gap:8px;min-height:0;max-height:55vh;margin:-8px -12px -12px;padding:8px 12px 12px;overflow-y:auto;overflow-x:hidden;background:transparent;box-shadow:none;border:0;overscroll-behavior:contain;pointer-events:auto; }
+/* --card-lift: raised off a host control the step card would cover (pilot-widget place()). */
+.pilot-controls { display:flex;flex-direction:column;gap:8px;min-height:0;max-height:55vh;margin:-8px -12px calc(var(--card-lift,0px) - 12px);padding:8px 12px 12px;overflow-y:auto;overflow-x:hidden;background:transparent;box-shadow:none;border:0;overscroll-behavior:contain;pointer-events:auto; }
 .pilot-controls:empty { display:none; }
 .pilot-controls .card { box-shadow:var(--shadow-sm); }
 .card { border-radius:16px;padding:14px 16px;overflow-wrap:anywhere;display:flex;flex-direction:column;gap:8px;animation:ami-in 200ms ease-out both; }
@@ -87,7 +89,12 @@ p { margin:0; }
 .card-title { font-size:15px;font-weight:700;letter-spacing:-.01em;line-height:1.4;overflow-wrap:anywhere; }
 .small,.hint { color:var(--muted);font-size:12.5px;line-height:1.5; }
 .say { font-size:15px;font-weight:600;line-height:1.45;letter-spacing:-.005em;overflow-wrap:anywhere; }
+.why { color:var(--muted);font-size:12.5px;line-height:1.5;overflow-wrap:anywhere; }
+.say strong { font-weight:800; }
+.line strong,.small strong,.why strong { font-weight:700;color:var(--ink); }
+.say code,.line code,.small code,.why code { font:.9em/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:1px 5px;border-radius:6px;background:var(--well); }
 .guide-footer { display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap; }
+.guide-footer .secondary { min-height:34px;padding:0 16px; }
 .pilot-actions { display:flex;gap:8px;margin-top:6px; }
 .pilot-values { margin:0;padding:8px 12px;border-radius:10px;background:var(--well);font-size:13px; }
 .pilot-values dt { color:var(--muted);font-size:11px;font-weight:600; }
@@ -167,8 +174,8 @@ p { margin:0; }
 @keyframes ami-pulse { from { transform:scale(1);opacity:.6; } to { transform:scale(2.8);opacity:0; } }
 
 @media (max-width:480px) {
-  .panel,.panel.left { left:12px;right:12px;bottom:12px;width:auto;max-width:none;transform:none; }
-  .launcher { right:12px;bottom:12px; }
+  .panel,.panel.left { left:12px;right:12px;bottom:var(--dock-bottom,12px);width:auto;max-width:none;transform:none; }
+  .launcher { right:12px;bottom:var(--dock-bottom,12px); }
   .modes { grid-template-columns:1fr; }
 }
 @media (prefers-reduced-motion: reduce) {

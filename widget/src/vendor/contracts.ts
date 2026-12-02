@@ -40,6 +40,8 @@ export const pageObservationSchema = z.object({
         in_search: z.boolean().optional(),
         href_path: z.string().max(500).optional(),
         hint: z.string().max(120).optional(),
+        // ARIA state the planner reads, e.g. "expanded, current" or "value 50" (a slider).
+        state: z.string().max(120).optional(),
       }),
     )
     .max(200),
@@ -81,23 +83,47 @@ export const pilotEventSchema = z.object({
   message: z.string(),
   created_at: date,
 });
+/**
+ * Guide protocol this widget speaks, sent with task, observe and replan requests. 2 = chunked plans
+ * (continues + the "continue" replan) with drag and observe steps. Servers that don't know it plan
+ * whole paths of click/type steps, which this widget still walks.
+ */
+export const GUIDE_VERSION = 2;
+export const guideTargetSchema = z.object({
+  label: z.string().min(1).max(200),
+  role: z.string().max(32).optional(),
+  near: z.string().max(120).optional(),
+});
+/**
+ * What the visitor does at a step. Absent: "type" when the step has a value, else "click". "edit"
+ * changes several parts of one control (draw on a grid, set options) and completes when they pause.
+ */
+export const guideActionSchema = z.enum(["click", "edit", "type", "choose", "drag", "observe"]);
+// New optional fields fall back to "absent" on unexpected values instead of failing the response.
 export const guideStepSchema = z.object({
   ref: z.string().max(100).optional(),
-  target: z.object({
-    label: z.string().min(1).max(200),
-    role: z.string().max(32).optional(),
-    near: z.string().max(120).optional(),
-  }),
+  action: guideActionSchema.optional().catch(undefined),
+  target: guideTargetSchema,
+  /** Where a drag step's item goes (required by the server when action is "drag"). */
+  drop: guideTargetSchema.optional().catch(undefined),
   say: z.string().max(200),
+  /** One short reason shown under the instruction. */
+  why: z.string().max(160).optional().catch(undefined),
   value: z.string().max(500).optional(),
 });
-/** Guide mode: the answer plus every pointing step, walked on the page without further model calls. */
+/** Guide mode: the answer plus pointing steps, walked on the page without further model calls. */
 export const guidePlanSchema = z.object({
   message: z.string(),
   steps: z.array(guideStepSchema).max(12),
   version: z.number().int(),
   index: z.number().int(),
+  /** The task goes on after these steps: the widget asks for the next chunk ("continue" replan). */
+  continues: z.boolean().optional().catch(undefined),
+  /** Last chunk only: shown when the visitor finishes; message then just introduces the chunk. */
+  recap: z.string().optional().catch(undefined),
 });
+/** Why the widget asks for a new guide plan: a target is missing, or the chunk is done. */
+export type GuideReplanReason = "not_found" | "continue";
 export const pilotExecutionSchema = z.object({
   id,
   status: z.enum([
@@ -138,6 +164,7 @@ export const pilotTaskDraftSchema = z.object({
   idempotency_key: z.string().min(1).max(80),
   message: z.string().min(1).max(8000),
   observation: pageObservationSchema,
+  guide_version: z.number().int().optional(),
 });
 export const pilotResultDraftSchema = z.object({
   idempotency_key: z.string().min(1).max(80),
@@ -153,4 +180,6 @@ export type PilotCommand = z.infer<typeof pilotCommandSchema>;
 export type PilotSession = z.infer<typeof pilotSessionSchema>;
 export type PilotStep = z.infer<typeof pilotStepSchema>;
 export type GuideStep = z.infer<typeof guideStepSchema>;
+export type GuideTarget = z.infer<typeof guideTargetSchema>;
+export type GuideAction = z.infer<typeof guideActionSchema>;
 export type GuidePlan = z.infer<typeof guidePlanSchema>;
