@@ -105,8 +105,10 @@ export const T = {
     name: "Ami",
     tagline: "Gets mo na.",
     taglineGloss: "Now you get it.",
-    line: "Help that sits right next to your cursor.",
-    descriptor: "A private desktop helper that works offline.",
+    /** Positioning line (docs/brand/lexicon.md §1). */
+    line: "A helper inside your website. Answers come from what you publish.",
+    /** Category descriptor (lexicon "website helper"). */
+    descriptor: "A helper inside your website.",
   },
 
   nav: {
@@ -446,7 +448,7 @@ export const T = {
   keywords: [
     { word: "Beside", line: "Help sits next to the work, never on top of it." },
     { word: "Pointing", line: "Ami shows the way. You click." },
-    { word: "On this Mac", line: "Everything runs on this Mac." },
+    { word: "Grounded", line: "Answers come from what you publish, with sources." },
     { word: "Honest", line: "Measured numbers, real sources, or I don't know." },
     { word: "Patient", line: "A calm officemate for people new to computers." },
     { word: "Pixel-plain", line: "Paper, ink, one green creature, one yellow ring." },

@@ -1,4 +1,4 @@
-// Ami hero: voxel Ami + mock grade sheet + the Ask / Point / Source / Offline story.
+// Ami hero: voxel Ami + mock website form + the Ask / Point / Source / You click story.
 // Spec and integration: docs/brand/hero.md.
 export { AmiHero, HERO_STAGE } from "./AmiHero";
 export type { AmiHeroProps } from "./AmiHero";

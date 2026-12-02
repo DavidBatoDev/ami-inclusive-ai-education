@@ -142,7 +142,7 @@ Verb first, sentence case, no trailing period. Icon-only buttons use the same wo
 | "desktop helper" vs web product | v0.4 lexicon vs `PRODUCT.md` (web platform) | **website helper** ("a helper inside your website") from v0.5. "desktop helper" is retired. |
 | Privacy line | v0.4 "Nothing leaves this Mac." vs the web product, where data lives in the business's Supabase workspace and model calls go to its provider | **Answers come from what you publish.** (v0.5). Any device or "never leaves" claim would be untrue, so it is banned. |
 | "It points, never clicks" vs widget actions | v0.4 principle vs the widget's fill / click / navigate with approval | **The last click is yours.** Ami acts only with approval; critical controls are handed back. |
-| Brand keyword "On this Mac" | v0.4 `T.keywords` | **Grounded**. `T.keywords` in code still says "On this Mac" and needs the same change. |
+| Brand keyword "On this Mac" | v0.4 `T.keywords` | **Grounded**. `T.keywords` in code now says "Grounded" too. |
 | "Upload" | v0.4 ban ("nothing is uploaded") vs the web, where files are uploaded to the workspace | Allowed only as the file option in "Add a source" ("Upload document"); the action is still **Add a source**. |
 | "Start" vs "Start agent" | design system §8 / AgentCard vs voice.md | Retired with the desktop app; agents are designed, not started. |
 | "Retry" vs "Try again" | design system §9.5 "retry button" vs ErrorBlock default | **Try again** on the button. The knowledge inspector still shows "Retry"; change it. |

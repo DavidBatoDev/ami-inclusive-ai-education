@@ -1,10 +1,10 @@
 // The hero's choreography as one GSAP timeline, independent of React and of three.js, so the demo
 // video (HyperFrames) can reuse it: build it paused and add it to the master timeline.
 //
-//   Ask      0.15 s  shortcut pill + "Listening", then the English question
-//   Point    1.90 s  Ami hops to the target cell, the sun halo draws in (haloIn)
-//   Source   2.90 s  answer line, Ami speaks, source chip "Manual · p. 4"
-//   Offline  4.10 s  "Offline · on this Mac", then the tagline beside Ami
+//   Ask       0.15 s  push-to-talk pill + "Listening", then the question ("Why can't I click Next?")
+//   Point     1.90 s  Ami hops to the target (Upload ID), the sun halo draws in (haloIn)
+//   Source    2.90 s  answer line (Ami's mouth moves), source chip "Permit guide · p. 2"
+//   You click 4.10 s  "The last click is yours." chip, then the tagline beside Ami
 //   hold to 6.0 s, reset 6.0 to 6.6 s, loop.
 //
 // Seek-safe: no Math.random, no wall clock, no tl.call. Everything Ami does (position, pose,
@@ -28,7 +28,7 @@ export const HERO_TIMING = {
   source: 2.9,
   sourceChip: 3.25,
   speakEnd: 4.4,
-  offline: 4.1,
+  click: 4.1,
   tagline: 4.6,
   /** The story is complete here: the static (reduced-motion) frame. */
   end: 5.0,
@@ -71,8 +71,8 @@ export interface HeroTimelineOptions {
  *   [data-hero="stage"]     coordinate space for Ami (may be CSS-scaled; rects are unscaled)
  *   [data-hero="target"]    the one element that wears the halo
  *   [data-hero="ask"] [data-hero="question"] [data-hero="answer"] [data-hero="speaking"] [data-hero="source"]
- *   [data-hero="offline"] [data-hero="tagline"]   revealed in that order (each optional)
- *   [data-hero-beat="ask|point|source|offline"]   keyword rail words, each with a [data-hero-mark] child
+ *   [data-hero="click"] [data-hero="tagline"]   revealed in that order (each optional)
+ *   [data-hero-beat="ask|point|source|click"]   keyword rail words, each with a [data-hero-mark] child
  *   [data-hero="ami"]     optional; moved by the default driver
  */
 export type HeroDom =
@@ -83,7 +83,7 @@ export type HeroDom =
   | "answer"
   | "speaking"
   | "source"
-  | "offline"
+  | "click"
   | "tagline"
   | "ami";
 
@@ -203,7 +203,7 @@ export function buildHeroTimeline(root: HTMLElement, opts: HeroTimelineOptions =
     ["answer", TM.source],
     ["speaking", TM.source + 0.1],
     ["source", TM.sourceChip],
-    ["offline", TM.offline],
+    ["click", TM.click],
     ["tagline", TM.tagline],
   ];
   for (const [key, at] of reveals) {
@@ -225,7 +225,7 @@ export function buildHeroTimeline(root: HTMLElement, opts: HeroTimelineOptions =
   }
 
   // Keyword rail: one highlighted word per beat. Future words dim, past words full ink, no marker.
-  const beatAt: Record<HeroBeat, number> = { ask: TM.ask, point: TM.point, source: TM.source, offline: TM.offline };
+  const beatAt: Record<HeroBeat, number> = { ask: TM.ask, point: TM.point, source: TM.source, click: TM.click };
   HERO_BEATS.forEach((beat, i) => {
     const word = root.querySelector<HTMLElement>(`[data-hero-beat="${beat}"]`);
     if (!word) return;

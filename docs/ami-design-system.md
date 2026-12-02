@@ -10,7 +10,7 @@
 | Code | `src/brand/` (tokens, theme, fonts, motion, lexicon, icons, mascot), `src/components/ui/` (primitives) |
 | Conflicts | **Code wins for values, this file wins for intent**; report the drift |
 | Agent shortcut | `ami-brand` skill (`.claude/skills/ami-brand/`), triggered by "use brand"; snippets in its `references/recipes.md` |
-| Captures | `docs/brand/showcase-light.png`, `docs/brand/showcase-dark.png`; canvas `docs/ami-design-system.html` (v0.1) |
+| Captures | canvas `docs/ami-design-system.html` (v0.1); Ami in Ledgerly `docs/brand/ami-guiding-ledgerly.png` |
 
 | Version | Adds |
 |---|---|
@@ -784,7 +784,7 @@ KGGKKGGGGGGGGGGK......
 | Case, marks | Sentence case. No emoji. No "!" in the dashboard or the widget |
 | Trust line | **"Answers come from what you publish."** One wording only. Never claim that data stays on a device, that nothing is sent anywhere, or that models run locally: model calls go to the business's own provider |
 | Unsure | "I don't know. It's not in what this business has published." Never invent a source |
-| Keywords | Beside · Pointing · Grounded · Honest · Patient · Pinoy · Pixel-plain (`T.keywords` still says "On this Mac"; update it) |
+| Keywords | Beside · Pointing · Grounded · Honest · Patient · Pinoy · Pixel-plain (`T.keywords` has no Pinoy entry yet) |
 
 ### 11.1 Show, don't tell
 

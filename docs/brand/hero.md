@@ -2,25 +2,22 @@
 
 The first-glance section: a judge should get Ami in about 3 seconds without reading much.
 
-![Light](hero-light.png)
-![Dark](hero-dark.png)
-
 Code: `src/brand/hero/` (`AmiHero.tsx`, `timeline.ts`, `voxel.ts`, `copy.ts`, `index.ts`). QA page: `src/brand/hero/preview.html`.
 
 ## What it shows
 
-- **Words (left):** headline "Ask out loud. Ami **points**." (5 words), support line `T.product.descriptor` (7 words), the keyword rail **Ask · Point · Source · Offline**, then `⌥ Space` to ask · Nothing leaves this Mac.
-- **Picture (right):** a mock grade sheet (sample data). Ami, as a voxel model built from the real sprite map, hops to cell E5, the sun halo rings it, Ami speaks the Taglish answer, and the answer card shows the source chip `Manual · p. 4`, then `Offline · on this Mac`. Silkscreen "Gets mo na." sits under Ami at the end. That is the only `font-pixel` text on the screen.
-- Eye path: ask (top right) → Ami → ringed cell → source (answer card).
+- **Words (left):** headline "Ask out loud. Ami **points**." (5 words), support line `T.product.descriptor` ("A helper inside your website."), the keyword rail **Ask · Point · Source · You click**, then "Hold `Ctrl Space` to talk · Answers come from what you publish." (the widget's push-to-talk keys and the lexicon's trust line).
+- **Picture (right):** a mock website form (sample data): an LGU business permit renewal, step 2 of 4, with **Next** disabled because the valid ID is missing. The visitor asks "Why can't I click Next?". Ami, as a voxel model built from the real sprite map, hops beside **Upload ID**, the sun halo rings it, and the answer card says "Click **Upload ID** first…" with the source chip `Permit guide · p. 2`, then the chip "The last click is yours." Silkscreen "Gets mo na." sits under Ami at the end. That is the only `font-pixel` text on the screen.
+- Eye path: ask (top right) → Ami → ringed button → source (answer card).
 
 ## Story (~6 s, loops)
 
 | Beat | Time | On stage | Rail word |
 |---|---|---|---|
-| Ask | 0.15 s | ink pill: `⌥ Space` + Listening; 0.75 s the question bubble | Ask |
-| Point | 1.90 s | thinking pose, then a walk-frame hop (arc, `amiLand`) to beside E5; 2.42 s `haloIn` | Point |
-| Source | 2.90 s | answer card + "Speaking", mouth at 6 fps; 3.25 s source chip | Source |
-| Offline | 4.10 s | `Offline · on this Mac` chip; 4.6 s tagline | Offline |
+| Ask | 0.15 s | ink pill: `Ctrl Space` + Listening; 0.75 s the question bubble | Ask |
+| Point | 1.90 s | thinking pose, then a walk-frame hop (arc, `amiLand`) to beside **Upload ID**; 2.42 s `haloIn` | Point |
+| Source | 2.90 s | answer card, Ami's mouth at 6 fps; 3.25 s source chip | Source |
+| You click | 4.10 s | "The last click is yours." chip; 4.6 s tagline | You click |
 | hold, reset | 6.0 to 6.6 s | everything fades, halo out, Ami hops home | none |
 
 The rail highlights one word at a time. Words that have not happened yet show at 42% opacity, words already done are full ink, and only the current word wears the marker.
@@ -43,7 +40,7 @@ The rail highlights one word at a time. Words that have not happened yet show at
 ## Sizes
 
 - The stage is drawn at a fixed 760 × 540 design size and CSS-scaled down to fit its column (never above 1), so the timeline coordinates stay the same at every width.
-- At 1280 px and wider the layout is two columns, words 5/12 and stage 7/12. Below 1280 px (including the 800 px Tauri window) the words stack above the stage, the headline drops to `text-h1`, and the rail and shortcut share one row.
+- At 1280 px and wider the layout is two columns, words 5/12 and stage 7/12. Below 1280 px (tablets and narrow browser windows) the words stack above the stage, the headline drops to `text-h1`, and the rail and shortcut share one row.
 - `three` adds about 523 KB minified (about 132 KB gzip) in a lazy chunk. The hero component itself is about 20 KB gzip, mostly brand modules the app already ships.
 
 ## API
@@ -75,19 +72,22 @@ const tl = buildHeroTimeline(rootEl, {
 master.add(tl, 0);                  // story length: HERO_TIMING.total (6.6 s)
 ```
 
-DOM contract inside `root`: `[data-hero="stage"]` (coordinate space), `[data-hero="target"]` (gets the halo), the optional reveals `ask`, `question`, `answer`, `speaking`, `source`, `offline` and `tagline`, and rail words `[data-hero-beat="ask|point|source|offline"]`, each with a `[data-hero-mark]` child. Without a `ami` driver, `[data-hero="ami"]` is moved with a CSS transform. For a video frame, the simplest route is to render `<AmiHero at={t} />` or to drive the paused timeline with `tl.time(t)`.
+DOM contract inside `root`: `[data-hero="stage"]` (coordinate space), `[data-hero="target"]` (gets the halo), the optional reveals `ask`, `question`, `answer`, `speaking`, `source`, `click` and `tagline` (`AmiHero` doesn't render `speaking`), and rail words `[data-hero-beat="ask|point|source|click"]`, each with a `[data-hero-mark]` child. Without a `ami` driver, `[data-hero="ami"]` is moved with a CSS transform. For a video frame, the simplest route is to render `<AmiHero at={t} />` or to drive the paused timeline with `tl.time(t)`.
 
 ## Copy
 
-All strings come from `T` / `say` or are canonical lexicon terms. Three strings do not have a `lexicon.ts` key yet, and the lexicon owner should add them as `T.hero`:
+All strings come from `T` or are canonical lexicon terms (v0.5, web platform). These do not have a `lexicon.ts` key yet, and the lexicon owner should add them:
 
 | Proposed key | Text |
 |---|---|
 | `T.hero.headline` | Ask out loud. Ami points. (mark: "points") |
 | `T.hero.beats.point` | Point |
 | `T.hero.beats.source` | Source |
+| `T.hero.beats.click` | You click (lexicon §1 "Pointing": "Ami shows the way. You click.") |
+| `T.hero.lastClick` | The last click is yours. (design principle 3) |
+| `T.trust` | Answers come from what you publish. (the lexicon's one trust line) |
 
-(`Ask` = `T.actions.ask`, `Offline` = `T.status.offline`, support = `T.product.descriptor`.) The question, answer and sheet are sample data in `copy.ts`, as in `Showcase.tsx`.
+(`Ask` = `T.actions.ask`, support = `T.product.descriptor`, push-to-talk = the widget's `Hold Ctrl+Space to talk`.) The form, question and answer are sample data in `copy.ts`, as in `Showcase.tsx`. Never use desktop-era wording here ("offline", "on this Mac", `⌥ Space`, "desktop helper").
 
 ## QA
 
@@ -96,4 +96,4 @@ npx vite --host 127.0.0.1 --port 4182 --strictPort
 # open /src/brand/hero/preview.html?theme=light|dark  &at=<s>  &still  &scroll
 ```
 
-The screenshots above were taken with headless Edge (`--use-angle=swiftshader --enable-unsafe-swiftshader`) at `?at=5`. The no-WebGL path was checked with `--disable-3d-apis` and reduced motion with `--force-prefers-reduced-motion`.
+For captures, use headless Chrome or Edge at `?at=5` (the finished story). If WebGL is missing in headless mode, add `--use-angle=swiftshader --enable-unsafe-swiftshader`. The no-WebGL path can be checked with `--disable-3d-apis`, and reduced motion with `--force-prefers-reduced-motion`.

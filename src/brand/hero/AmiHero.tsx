@@ -1,7 +1,7 @@
-// Ami first-glance hero: "Ask out loud. Ami points." beside a mock grade sheet where a voxel
-// Ami (three.js, the real sprite map extruded) hops to the right cell, rings it, answers in
-// The sample exchange cites the manual and runs offline. Choreography: ./timeline.ts (shared with the demo video).
-// Spec: docs/brand/hero.md.
+// Ami first-glance hero: "Ask out loud. Ami points." beside a mock website form (an LGU e-service)
+// where a voxel Ami (three.js, the real sprite map extruded) hops to the Upload ID button, rings it,
+// answers with a source, and leaves the click to the visitor. Choreography: ./timeline.ts (shared
+// with the demo video). Spec: docs/brand/hero.md.
 
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useTheme } from "../theme";
@@ -11,7 +11,7 @@ import { MOMENT_POSE } from "../mascot/moments";
 import type { Pose } from "../mascot/sprites";
 import { ICON_PROPS, Icon } from "../icons";
 import { T } from "../lexicon";
-import { CitationChip, AmiDot, Keycap, OfflineBadge, Surface, cn } from "../../components/ui";
+import { CitationChip, AmiDot, Keycap, StepSquares, Surface, Tag, cn } from "../../components/ui";
 import { HERO_BEATS, HERO_COPY, HERO_SAMPLE } from "./copy";
 import { HERO_TIMING, buildHeroTimeline, amiAt, measureHero, type AmiFrame } from "./timeline";
 import type { VoxelAmi } from "./voxel";
@@ -48,78 +48,61 @@ function Mark({ children, beat }: { children: ReactNode; beat?: string }) {
 }
 
 // ---------------------------------------------------------------------------
-// Mock app window: a five-row grade sheet. The Final cell of Juan's row is the target.
+// Mock website window: an LGU e-service form, step 2 of 4. Name and
+// TIN are filled, the valid ID is missing, so Next is disabled. Upload ID is the target; it sits
+// on the window's right edge so Ami lands beside it, facing it.
 
-const COL_W = [32, 170, 56, 56, 56, 100]; // row numbers, Learner, Q1-Q3, Final = 470
-const LETTERS = ["A", "B", "C", "D", "E"];
-
-function GradeSheet() {
-  const cell = "h-[34px] border-r border-b border-border px-2 whitespace-nowrap";
-  const rowHead = "border-r border-b border-border bg-surface-2 text-center text-caption font-medium text-text-2";
+export function EServiceForm() {
+  const label = "text-caption font-medium text-text-2";
+  const box = "flex h-9 items-center rounded-input border border-border-strong bg-surface px-3 text-label text-text";
   return (
-    <div className="w-[470px] rounded-window border border-border bg-surface shadow-card">
+    <div data-hero="window" className="relative w-[470px] rounded-window border border-border bg-surface shadow-card" aria-hidden="true">
       <div className="relative flex h-9 items-center rounded-t-window border-b border-border bg-surface-2 px-3">
-        <span className="flex gap-2" aria-hidden="true">
+        <span className="flex gap-2">
           {[0, 1, 2].map((i) => (
             <span key={i} className="size-3 rounded-pill border border-border-strong" />
           ))}
         </span>
-        <span className="absolute inset-x-0 text-center text-caption text-text-2">{HERO_SAMPLE.fileName}</span>
+        <span className="absolute inset-x-0 text-center text-caption text-text-2">{HERO_SAMPLE.windowTitle}</span>
       </div>
-      <div className="flex h-10 items-center gap-2 border-b border-border px-2">
-        <span className="inline-flex h-7 w-12 items-center rounded-input border border-border px-2 font-mono text-keys nums text-text">
-          {HERO_SAMPLE.answer.cell}
-        </span>
-        <span className="font-mono text-caption text-text-3">fx</span>
-        <span className="h-7 flex-1 rounded-input border border-border" />
+      <div className="flex flex-col gap-3 p-5">
+        <div className="flex items-center justify-between">
+          <span className="text-label font-semibold text-text">
+            <span className="font-mono text-keys nums text-text-3">
+              {HERO_SAMPLE.step}/{HERO_SAMPLE.steps}
+            </span>{" "}
+            {HERO_SAMPLE.stepLabel}
+          </span>
+          <StepSquares step={HERO_SAMPLE.step} total={HERO_SAMPLE.steps} />
+        </div>
+        {HERO_SAMPLE.fields.map((f) => (
+          <div key={f.label} className="flex flex-col gap-1">
+            <span className={label}>{f.label}</span>
+            <span className={cn(box, "mono" in f && f.mono && "font-mono nums")}>{f.value}</span>
+          </div>
+        ))}
+        <div className="flex flex-col gap-1">
+          <span className={label}>
+            {HERO_SAMPLE.idLabel} <span className="text-alert">*</span>
+          </span>
+          <div className="flex items-center gap-2">
+            <span className={cn(box, "flex-1 border-dashed text-text-3")}>{HERO_SAMPLE.idEmpty}</span>
+            <span
+              data-hero="target"
+              className="relative z-[1] inline-flex h-9 items-center gap-1.5 rounded-button border border-border-strong bg-surface px-3 text-label font-semibold text-text"
+            >
+              <Icon.addDocuments {...ICON_PROPS} className="-my-1 -ml-1" />
+              {HERO_SAMPLE.target}
+            </span>
+          </div>
+        </div>
+        <div className="flex items-center justify-end gap-2 border-t border-border pt-3">
+          <span className="inline-flex h-9 items-center rounded-button px-3 text-label font-semibold text-text-2">{HERO_SAMPLE.back}</span>
+          <span className="inline-flex h-9 items-center rounded-button border border-disabled-border bg-disabled px-4 text-label font-semibold text-disabled-text">
+            {HERO_SAMPLE.next}
+          </span>
+        </div>
       </div>
-      <table className="w-full table-fixed border-separate border-spacing-0 text-caption text-text" aria-hidden="true">
-        <colgroup>
-          {COL_W.map((w, i) => (
-            <col key={i} style={{ width: w }} />
-          ))}
-        </colgroup>
-        <thead>
-          <tr>
-            <th className={cn(rowHead, "h-7")} />
-            {LETTERS.map((c, i) => (
-              <th key={c} className={cn(rowHead, "h-7", i === LETTERS.length - 1 && "border-r-0")}>
-                {c}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <th className={rowHead}>1</th>
-            {HERO_SAMPLE.columns.map((h, i) => (
-              <td key={h} className={cn(cell, "font-semibold", i > 0 && "text-right", i === HERO_SAMPLE.columns.length - 1 && "border-r-0")}>
-                {h}
-              </td>
-            ))}
-          </tr>
-          {HERO_SAMPLE.rows.map(([name, a, b, c], i) => {
-            const target = i === HERO_SAMPLE.targetRow;
-            const done = i < HERO_SAMPLE.targetRow;
-            const last = i === HERO_SAMPLE.rows.length - 1;
-            return (
-              <tr key={name}>
-                <th className={cn(rowHead, i === HERO_SAMPLE.rows.length - 1 && "rounded-bl-window border-b-0")}>{i + 2}</th>
-                <td className={cn(cell, last && "border-b-0", target && "font-semibold")}>{name}</td>
-                <td className={cn(cell, last && "border-b-0", "text-right nums")}>{a}</td>
-                <td className={cn(cell, last && "border-b-0", "text-right nums")}>{b}</td>
-                <td className={cn(cell, last && "border-b-0", "text-right nums")}>{c}</td>
-                <td
-                  data-hero={target ? "target" : undefined}
-                  className={cn(cell, "border-r-0 text-right nums", last && "border-b-0", target && "relative z-[1] bg-surface")}
-                >
-                  {done ? ((a + b + c) / 3).toFixed(2) : ""}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
     </div>
   );
 }
@@ -291,7 +274,7 @@ export function AmiHero({ theme = "auto", autoplay = true, at, className }: AmiH
       className={cn("relative overflow-hidden", className)}
     >
       <div className="relative mx-auto grid w-full max-w-[824px] grid-cols-1 xl:max-w-[1440px] items-center gap-8 px-8 py-8 xl:grid-cols-12 xl:gap-12 xl:px-16 xl:py-20">
-        {/* Words: headline, support line, the four beats, the shortcut. */}
+        {/* Words: headline, support line, the four beats, push-to-talk and the trust line. */}
         <div className="flex flex-col gap-4 xl:col-span-5 xl:gap-6">
           <h1 id={titleId} className="font-display text-h1 text-balance text-text lg:text-display">
             {HERO_COPY.headline.before} <Mark>{HERO_COPY.headline.mark}</Mark>
@@ -309,11 +292,12 @@ export function AmiHero({ theme = "auto", autoplay = true, at, className }: AmiH
                 </li>
               ))}
             </ol>
-            <p className="flex items-center gap-2 text-label text-text-2">
-              <Keycap hotkey platform="mac" />
-              <span>{T.sessionBar.shortcutHint}</span>
+            <p className="flex flex-wrap items-center gap-2 text-label text-text-2">
+              <span>{HERO_COPY.talk.before}</span>
+              <Keycap keys={[...HERO_COPY.talk.keys]} platform="win" />
+              <span>{HERO_COPY.talk.after}</span>
               <span aria-hidden="true" className="text-text-3">·</span>
-              <span>{T.offline.nothingLeaves("mac")}</span>
+              <span>{HERO_COPY.trust}</span>
             </p>
           </div>
         </div>
@@ -323,20 +307,20 @@ export function AmiHero({ theme = "auto", autoplay = true, at, className }: AmiH
           <div
             data-hero="stage"
             role="group"
-            aria-label={`${HERO_SAMPLE.question} ${T.mascot.pointingAt(`cell ${ans.cell}`)}. ${HERO_SAMPLE.sourceText}. ${T.status.offline}.`}
+            aria-label={`${HERO_SAMPLE.question} ${T.mascot.pointingAt(`the ${ans.target} button`)}. ${HERO_SAMPLE.sourceText}. ${HERO_COPY.lastClick}`}
             className="relative origin-top-left"
             style={{ width: HERO_STAGE.w, height: HERO_STAGE.h, transform: `scale(${scale})` }}
           >
             <div className="absolute top-10 left-0">
-              <GradeSheet />
+              <EServiceForm />
             </div>
 
-            {/* Ask: the shortcut pill (ink in both themes), then the question. */}
+            {/* Ask: the push-to-talk pill (ink in both themes), then the question. */}
             <div
               data-hero="ask"
               className="absolute top-0 right-0 inline-flex h-11 items-center gap-2 rounded-pill bg-chrome pr-4 pl-1.5 text-label text-chrome-text"
             >
-              <Keycap hotkey platform="mac" tone="chrome" className="h-8 px-2" />
+              <Keycap keys={[...HERO_COPY.talk.keys]} platform="win" tone="chrome" className="h-8 px-2" />
               <Icon.listening {...ICON_PROPS} className="text-pink" />
               <span>{HERO_COPY.listening}</span>
             </div>
@@ -347,30 +331,28 @@ export function AmiHero({ theme = "auto", autoplay = true, at, className }: AmiH
               “{HERO_SAMPLE.question}”
             </p>
 
-            {/* Source + Offline: the answer card. */}
+            {/* Source + You click: the answer card. */}
             <div
               data-hero="answer"
               className="absolute bottom-0 left-6 flex w-[450px] flex-col gap-3 rounded-panel border border-border bg-surface p-4 shadow-overlay"
             >
               <p className="flex items-center gap-2 text-caption text-text-2">
                 <AmiDot />
-                {T.answerCard.header(HERO_COPY.agent)}
-                <span data-hero="speaking" className="ml-auto inline-flex items-center gap-1 text-accent-text">
-                  <Icon.readAloud {...ICON_PROPS} className="-my-1" />
-                  {T.moments.speaking}
-                </span>
+                {T.answerCard.header(HERO_SAMPLE.agent)}
               </p>
               <p className="text-answer text-text">
-                {ans.before} <strong className="font-semibold">{ans.cell}</strong> {ans.middle}{" "}
-                <code className="rounded-code bg-surface-2 px-1 font-mono text-label">{ans.formula}</code>
+                {ans.before} <strong className="font-semibold">{ans.target}</strong>
                 {ans.after}
               </p>
               <div className="flex flex-wrap items-center gap-2">
                 <span data-hero="source">
                   <CitationChip source={HERO_SAMPLE.source.doc} page={HERO_SAMPLE.source.page} />
                 </span>
-                <span data-hero="offline">
-                  <OfflineBadge detail={HERO_COPY.place} />
+                <span data-hero="click">
+                  <Tag className="text-text">
+                    <Icon.check {...ICON_PROPS} size={13} className="-my-1" />
+                    {HERO_COPY.lastClick}
+                  </Tag>
                 </span>
               </div>
             </div>
