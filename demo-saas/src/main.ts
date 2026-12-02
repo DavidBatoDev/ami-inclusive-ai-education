@@ -1,5 +1,4 @@
 import "./styles.css";
-import { loadAmi } from "./ami";
 import { render, navigate } from "./router";
 import { icon, logo, avatar } from "./icons";
 import { initTheme } from "./ui";
@@ -48,4 +47,3 @@ window.addEventListener("popstate", render);
 if (location.pathname === "/" || location.pathname === "") history.replaceState(null, "", "/dashboard");
 initTheme();
 render();
-loadAmi();

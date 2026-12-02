@@ -69,15 +69,10 @@ VITE_SUPABASE_ANON_KEY=<anon key>          # public; row-level security protects
 
 ```sh
 npm --prefix demo-saas install
-cp demo-saas/.env.example demo-saas/.env   # set VITE_AMI_AGENT
 npm run dev                                # or npm run dev:saas; http://localhost:5500
 ```
 
-| Variable | Purpose |
-|---|---|
-| `VITE_AMI_AGENT` | Deployment public id. Empty means the widget is not loaded. |
-| `VITE_AMI_SCRIPT_URL` | Widget script (default `https://ami-blue-phi.vercel.app/widget/ami.js`) |
-| `VITE_AMI_API` | Widget API (default `https://ohyjmfttqwqnmdzmrtvc.supabase.co/functions/v1/widget`) |
+Ami is installed the same way a customer would do it: the widget `<script>` snippet is pasted into `demo-saas/index.html`. To point Ledgerly at your own deployment, replace that snippet with the one from **Install on your website** in your Ami dashboard. Access control lives on Ami's side (the deployment's allowed origins and rate limits), not in the host page.
 
 Settings > Delete workspace restores the sample data.
 
