@@ -1,0 +1,234 @@
+﻿{
+    "name":  "Ami",
+    "tagline":  "A helper inside your website",
+    "description":  "Ami is an AI helper inside your website. Teach it how your business works, and it answers visitors from what you publish and shows them where to click.",
+    "lang":  "en",
+    "preset":  "clinical-clean",
+    "dark_mode":  false,
+    "noindex":  true,
+    "custom_css":  "custom.css",
+    "tokens":  {
+                   "colors":  {
+                                  "bg":  "#FFF1E4",
+                                  "surface":  "#FFF6EC",
+                                  "text":  "#101A4A",
+                                  "muted":  "#454D72",
+                                  "border":  "#E2D7D2",
+                                  "accent":  "#3B4DF0",
+                                  "danger":  "#B3261E"
+                              },
+                   "fonts":  {
+                                 "heading":  {
+                                                 "family":  "Atkinson Hyperlegible Next",
+                                                 "weights":  [
+                                                                 400,
+                                                                 700
+                                                             ],
+                                                 "fallback":  "system-ui, sans-serif",
+                                                 "google":  "Atkinson+Hyperlegible+Next:wght@400;500;700"
+                                             },
+                                 "body":  {
+                                              "family":  "Atkinson Hyperlegible Next",
+                                              "weights":  [
+                                                              400,
+                                                              500,
+                                                              700
+                                                          ],
+                                              "fallback":  "system-ui, sans-serif",
+                                              "google":  "Atkinson+Hyperlegible+Next:wght@400;500;700"
+                                          },
+                                 "accent":  {
+                                                "family":  "Caprasimo",
+                                                "weights":  [
+                                                                400
+                                                            ],
+                                                "fallback":  "Georgia, serif",
+                                                "google":  "Caprasimo"
+                                            }
+                             },
+                   "radius":  {
+                                  "sm":  "8px",
+                                  "md":  "10px",
+                                  "lg":  "16px"
+                              },
+                   "style":  {
+                                 "heading_weight":  "700",
+                                 "heading_tracking":  "-0.02em",
+                                 "eyebrow_case":  "none",
+                                 "eyebrow_tracking":  "0",
+                                 "decor":  "none"
+                             }
+               },
+    "nav":  [
+                {
+                    "label":  "How it works",
+                    "href":  "#how"
+                },
+                {
+                    "label":  "Safety",
+                    "href":  "#safety"
+                },
+                {
+                    "label":  "Questions",
+                    "href":  "#faq"
+                },
+                {
+                    "label":  "Sign in",
+                    "href":  "https://ami-blue-phi.vercel.app/sign-in"
+                }
+            ],
+    "nav_cta":  {
+                    "label":  "Create an account",
+                    "href":  "https://ami-blue-phi.vercel.app/sign-up"
+                },
+    "footer":  {
+                   "text":  "Teach Ami how you work. Let it help your visitors. Gets mo na.",
+                   "columns":  [
+                                   {
+                                       "title":  "Ami",
+                                       "links":  [
+                                                     {
+                                                         "label":  "Create an account",
+                                                         "href":  "https://ami-blue-phi.vercel.app/sign-up"
+                                                     },
+                                                     {
+                                                         "label":  "Sign in",
+                                                         "href":  "https://ami-blue-phi.vercel.app/sign-in"
+                                                     }
+                                                 ]
+                                   }
+                               ]
+               },
+    "blocks":  [
+                   {
+                       "type":  "hero",
+                       "eyebrow":  "Gets mo na.",
+                       "headline":  "A helper inside your website that shows people where to click",
+                       "subhead":  "Teach Ami what you know. Visitors ask on the page they are on, and Ami answers from what you publish and points at the right button.",
+                       "cta":  {
+                                   "label":  "Create an account",
+                                   "href":  "https://ami-blue-phi.vercel.app/sign-up"
+                               },
+                       "cta_secondary":  {
+                                             "label":  "See how it works",
+                                             "href":  "#how"
+                                         },
+                       "note":  "Four steps, no engineering work.",
+                       "image":  {
+                                     "src":  "img/ami.svg",
+                                     "alt":  "Ami, a small white character with pink cheeks"
+                                 }
+                   },
+                   {
+                       "type":  "features",
+                       "eyebrow":  "What Ami does",
+                       "title":  "Answers, directions and a hand with the routine steps",
+                       "variant":  "rows",
+                       "items":  [
+                                     {
+                                         "title":  "Answers from what you publish",
+                                         "text":  "Upload files, add pages from your website or paste text. Visitors only get answers from knowledge you have published, with the source cited."
+                                     },
+                                     {
+                                         "title":  "Points at the right control",
+                                         "text":  "Ami learns the screens and buttons of your site, so it can show a visitor exactly where to press instead of describing it."
+                                     },
+                                     {
+                                         "title":  "Helps with routine steps",
+                                         "text":  "With the visitor\u0027s approval it can fill in forms, click and move between pages. You choose which of these actions it may take."
+                                     },
+                                     {
+                                         "title":  "Runs on your own AI account",
+                                         "text":  "Connect your own OpenAI or Anthropic key. Ami keeps it in a secure vault and it never reaches a browser."
+                                     }
+                                 ]
+                   },
+                   {
+                       "type":  "steps",
+                       "id":  "how",
+                       "eyebrow":  "How it works",
+                       "title":  "From sign-up to a working helper",
+                       "items":  [
+                                     {
+                                         "title":  "Connect a model",
+                                         "text":  "Add your OpenAI or Anthropic key. Ami tests the connection and lists the models you can use."
+                                     },
+                                     {
+                                         "title":  "Describe the job",
+                                         "text":  "Tell Ami in plain words what it should help with, how it should talk and which actions it may take."
+                                     },
+                                     {
+                                         "title":  "Add what you know",
+                                         "text":  "Upload PDFs, Word or PowerPoint files, crawl your own site or paste text, then publish it."
+                                     },
+                                     {
+                                         "title":  "Add one script",
+                                         "text":  "Paste the install snippet on your site. Ami only works on the addresses you allow."
+                                     }
+                                 ]
+                   },
+                   {
+                       "type":  "split",
+                       "id":  "safety",
+                       "eyebrow":  "Safety",
+                       "title":  "The visitor stays in control",
+                       "body":  "Ami asks before it acts. Anything that cannot be undone, such as paying, sending, deleting or inviting, is always pressed by the visitor.\n\nIt never handles passwords, card numbers, government IDs or one-time codes.",
+                       "points":  [
+                                      "Approval for every action, or only for changes",
+                                      "Works only on the website addresses you allow",
+                                      "Every visitor task is logged with its steps"
+                                  ],
+                       "panel":  {
+                                     "value":  "Your click",
+                                     "label":  "Payments, deletions and anything else that cannot be undone are pressed by the visitor."
+                                 }
+                   },
+                   {
+                       "type":  "split",
+                       "reverse":  true,
+                       "eyebrow":  "Why now",
+                       "title":  "More services online, more people who need a hand",
+                       "body":  "Services across the Philippines are moving online fast. The E-Governance Act (RA 12254) asks agencies and local governments to go digital, and many of the people using these sites are not yet confident online.\n\nA helper on the page itself, one that points and explains, closes that gap without a support queue."
+                   },
+                   {
+                       "type":  "faq",
+                       "id":  "faq",
+                       "title":  "Questions",
+                       "items":  [
+                                     {
+                                         "q":  "Which AI models does Ami use?",
+                                         "a":  "OpenAI or Anthropic models, paid with your own API key. You can test the connection, rotate the key or remove it at any time."
+                                     },
+                                     {
+                                         "q":  "What can I teach it?",
+                                         "a":  "PDF, Word, PowerPoint, Markdown and plain text files up to 25 MB each, pages from your own website (up to 30 per crawl), or text you paste in."
+                                     },
+                                     {
+                                         "q":  "Will visitors see drafts?",
+                                         "a":  "No. Visitors only get answers from knowledge you have published. You can unpublish a version at any time."
+                                     },
+                                     {
+                                         "q":  "Can my team use it?",
+                                         "a":  "Yes. A workspace has owner, admin and member roles. Members can see the setup, knowledge and conversations, but cannot change them."
+                                     },
+                                     {
+                                         "q":  "Can Ami act on other websites?",
+                                         "a":  "No. Each install lists the exact website addresses Ami may work on, up to ten, and it does nothing anywhere else."
+                                     }
+                                 ]
+                   },
+                   {
+                       "type":  "cta",
+                       "title":  "Put a helper on your website",
+                       "text":  "Create a workspace, connect a model and add what you know.",
+                       "cta":  {
+                                   "label":  "Create an account",
+                                   "href":  "https://ami-blue-phi.vercel.app/sign-up"
+                               },
+                       "cta_secondary":  {
+                                             "label":  "Sign in",
+                                             "href":  "https://ami-blue-phi.vercel.app/sign-in"
+                                         }
+                   }
+               ]
+}

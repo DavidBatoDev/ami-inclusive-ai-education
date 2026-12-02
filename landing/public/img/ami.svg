@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30 0 290 312" width="290" height="312">
+  <defs>
+    <radialGradient id="bg" cx=".38" cy=".28" r=".85"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#fff"/><stop offset="1" stop-color="#FFE0CE"/></radialGradient>
+    <linearGradient id="sh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1B2570"/><stop offset="1" stop-color="#0B1038"/></linearGradient>
+    <linearGradient id="shade" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FF9D6E" stop-opacity=".55"/><stop offset=".5" stop-color="#FF9D6E" stop-opacity="0"/></linearGradient>
+    <filter id="b10"><feGaussianBlur stdDeviation="5"/></filter><filter id="b4"><feGaussianBlur stdDeviation="3"/></filter>
+  </defs>
+  <ellipse cx="110" cy="293" rx="82" ry="13" fill="#000" opacity=".3" filter="url(#b10)"/>
+  <rect x="50" y="236" width="52" height="30" rx="15" fill="url(#sh)"/><rect x="118" y="236" width="52" height="30" rx="15" fill="url(#sh)"/>
+  <g transform="translate(10 0)"><path id="body" d="M38 240 C14 240 8 204 12 162 C16 122 32 92 46 62 C54 40 64 14 80 12 C92 11 97 38 100 52 C103 38 108 11 120 12 C136 14 146 40 154 62 C168 92 184 122 188 162 C192 204 186 240 162 240 Z" fill="url(#bg)" stroke="#FFC9AE" stroke-opacity=".7"/><path d="M38 240 C14 240 8 204 12 162 C16 122 32 92 46 62 C54 40 64 14 80 12 C92 11 97 38 100 52 C103 38 108 11 120 12 C136 14 146 40 154 62 C168 92 184 122 188 162 C192 204 186 240 162 240 Z" fill="url(#shade)"/></g>
+  <ellipse cx="14" cy="176" rx="17" ry="42" transform="rotate(8 14 176)" fill="url(#bg)" stroke="#FFC9AE" stroke-opacity=".7"/>
+  <ellipse cx="206" cy="176" rx="17" ry="42" transform="rotate(-8 206 176)" fill="url(#bg)" stroke="#FFC9AE" stroke-opacity=".7"/>
+  <ellipse cx="89.5" cy="144" rx="7.5" ry="14" fill="#10163A"/><ellipse cx="130.5" cy="144" rx="7.5" ry="14" fill="#10163A"/>
+  <ellipse cx="91.5" cy="139" rx="2.5" ry="4" fill="#fff"/><ellipse cx="132.5" cy="139" rx="2.5" ry="4" fill="#fff"/>
+  <ellipse cx="73" cy="172" rx="13" ry="7.5" fill="#FF4FA0" opacity=".5" filter="url(#b4)"/><ellipse cx="147" cy="172" rx="13" ry="7.5" fill="#FF4FA0" opacity=".5" filter="url(#b4)"/>
+  <ellipse cx="73" cy="107" rx="13" ry="37" fill="#fff" opacity=".9" filter="url(#b4)" transform="rotate(12 73 107)"/>
+</svg>

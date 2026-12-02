@@ -1,0 +1,15 @@
+/* Ami Riso brand (cowniv/amihan-fde-academy docs/brand) */
+:root{--ami-pink:#FF4FA0;--ami-pink-hover:#F03C8F}
+
+/* Textured paper ground: public pages are never flat */
+body{background-image:url(img/grain.svg);background-size:240px}
+
+/* Caprasimo only for the wordmark and the one hero moment */
+.brand,.hero-title{font-family:var(--font-accent);font-weight:400;letter-spacing:-0.01em}
+
+/* Hot pink is the main action; ink text keeps it readable */
+.btn--primary{background:var(--ami-pink);border-color:var(--ami-pink);color:var(--text)}
+.btn--primary:hover{background:var(--ami-pink-hover);border-color:var(--ami-pink-hover);color:var(--text)}
+
+/* Mascot: show it whole */
+.hero-media img{width:auto;max-width:100%;height:clamp(14rem,30vw,22rem);aspect-ratio:auto;object-fit:contain;margin-inline:auto;display:block;border-radius:0}
