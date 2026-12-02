@@ -18,7 +18,6 @@ Ami is a helper inside your website. In this module you start the code you downl
 > **Check before you start.** This module only works if Modules 1 and 2 are complete:
 > - Node.js **22.12 or newer** is installed ([Module 1, Step 1.3](01-getting-started.md#step-13--install-the-tools)). Step 3.1 shows how to check.
 > - Your root `.env` file has your own `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` ([Module 2, Step 2.3](02-supabase-vercel-mcp.md#step-23--copy-your-project-url-and-key-into-env)).
-> - `demo-saas/.env` has your own project ref in the `VITE_AMI_API` line (also Module 2, Step 2.3).
 > - **Confirm email** is off and the Site URL is `http://localhost:3917` ([Module 2, Step 2.4](02-supabase-vercel-mcp.md#step-24--set-up-login-for-local-development)).
 > - The database tables exist ([Module 2, Step 2.5](02-supabase-vercel-mcp.md#step-25--create-the-database-tables)) and the four Edge Functions are deployed ([Module 2, Step 2.6](02-supabase-vercel-mcp.md#step-26--deploy-the-edge-functions)).
 >
@@ -189,7 +188,7 @@ The two `Local:` lines are the important part: one for `[ami]` on port **3917**,
 7. Start again with `npm run dev`. Shortcut: press the **Up arrow** key to bring back the last command, then Enter. Wait for both `Local:` lines again before you continue.
 
 > [!IMPORTANT]
-> **Restart after every `.env` edit.** The apps read `.env` and `demo-saas/.env` only when they start. After you change either file, press **Ctrl+C** in the app terminal, then run `npm run dev` again. Forgetting this is the most common reason a fix "doesn't work".
+> **Restart after every `.env` edit.** The dashboard reads `.env` only when it starts. After you change it, press **Ctrl+C** in the app terminal, then run `npm run dev` again. Forgetting this is the most common reason a fix "doesn't work".
 
 **Running just one app.** `npm run dev:ami` starts only the dashboard and `npm run dev:saas` starts only Ledgerly. For this module, use `npm run dev`: the widget inside Ledgerly is loaded from the dashboard (`http://localhost:3917/widget/ami.js`), so Ledgerly can't show Ami unless the dashboard is running too.
 
@@ -428,7 +427,7 @@ A **website deployment** connects one agent to one website. It has a **public id
 
 <img src="img/3-14-ami-deployment-origin.png" width="760" alt="Screenshot: New deployment 'Where will Ami live?' with http://localhost:5500 entered and the green check chip">
 
-5. **Install on your website** shows a code snippet, with **Plain HTML** selected. You won't paste it into a website: Ledgerly loads Ami from settings in `demo-saas/.env` instead. You only need three values from it.
+5. **Install on your website** shows a code snippet, with **Plain HTML** selected. This is what a customer pastes into their own site, and it's exactly what you paste into Ledgerly in Part B.
    - Click **Copy** at the top right of the code block. It briefly says **Copied**.
    - In VS Code, open a new empty tab with **File → New Text File** (**Ctrl+N**, or **Cmd+N** on macOS) and paste.
 
@@ -451,53 +450,43 @@ A **website deployment** connects one agent to one website. It has a **public id
 
 ### Part B — Point Ledgerly at your deployment
 
-The snippet's three values map to three lines in `demo-saas/.env`:
+Ledgerly installs Ami the same way a customer would: the snippet sits near the bottom of `demo-saas/index.html`. The copy in the repo is the team's live demo. You replace it with yours on your computer only.
 
-| In the snippet | Line in `demo-saas/.env` | Value |
-|---|---|---|
-| `data-agent="..."` | `VITE_AMI_AGENT` | `<public-id>` (the 36-character code) |
-| `src="..."` | `VITE_AMI_SCRIPT_URL` | `http://localhost:3917/widget/ami.js` |
-| `data-ami-api="..."` | `VITE_AMI_API` | `https://<your-ref>.supabase.co/functions/v1/widget` |
+1. First tell Git to ignore your local change to this one file, so you can never commit your snippet over the team's by accident. Run this in the **second** terminal (not the one running the apps), from the project folder. It prints nothing.
 
-1. Open Ledgerly's settings file in VS Code. Run this in the **second** terminal (not the one running the apps), from the project folder:
-
-**Windows (PowerShell)**
-```powershell
-code demo-saas\.env
-```
-
-**macOS (Terminal)**
+**Windows (PowerShell) and macOS (Terminal)**
 ```bash
-code demo-saas/.env
+git update-index --skip-worktree demo-saas/index.html
 ```
 
-If VS Code shows an empty new file instead of one with `VITE_AMI_...` lines, the file was never created. Close the empty tab without saving, create the file from the example ([Module 1, Step 1.7](01-getting-started.md#step-17--create-your-env-files)), then open it again with the command above:
+2. Open the file:
 
-**Windows (PowerShell)**
-```powershell
-Copy-Item demo-saas\.env.example demo-saas\.env
-```
-
-**macOS (Terminal)**
+**Windows (PowerShell) and macOS (Terminal)**
 ```bash
-cp demo-saas/.env.example demo-saas/.env
+code demo-saas/index.html
 ```
 
-2. Make the three `VITE_AMI_` lines match your snippet. In Module 1 you left `VITE_AMI_AGENT` empty, and in Module 2 (Step 2.3) you put your project ref into `VITE_AMI_API`. Now paste your public id after `VITE_AMI_AGENT=`, and check that `VITE_AMI_API` holds your real project ref, with no angle brackets left. Leave the lines that start with `#` as they are. Don't add quotes, and don't put spaces around `=`. When you're done, the three lines should read like this, with your own values:
+Find the `<script>` tag with `data-agent=` in it, below the comment that starts with `<!-- Ami widget`. Select the whole tag, from `<script` to `</script>`, and paste your snippet over it. When you're done, the tag should read like this, with your own values:
 
-```dotenv
-VITE_AMI_AGENT=<public-id>
-VITE_AMI_SCRIPT_URL=http://localhost:3917/widget/ami.js
-VITE_AMI_API=https://<your-ref>.supabase.co/functions/v1/widget
+```html
+<script
+  src="http://localhost:3917/widget/ami.js"
+  data-agent="<public-id>"
+  data-ami-api="https://<your-ref>.supabase.co/functions/v1/widget"
+  defer
+></script>
 ```
 
-<!-- screenshot: img/3-16-vscode-demo-saas-env.png | tool: desktop | shows: VS Code with demo-saas/.env open and the three VITE_AMI_ lines filled in | highlight: the three lines; the public id and project ref blurred -->
+<!-- screenshot: img/3-16-vscode-demo-saas-index.png | tool: desktop | shows: VS Code with demo-saas/index.html open and the Ami snippet pasted in | highlight: the script tag; the public id and project ref blurred -->
 
 > [!WARNING]
-> A fresh copy of the example file comes with the **team's production** values in the last two lines: an `ami-blue-phi.vercel.app` address and a `supabase.co` address that isn't yours. Ledgerly also falls back to production when those lines are empty. All three lines must hold **your** values, or your Ledgerly will talk to the team's live system instead of your project. The quickest check: the `VITE_AMI_API` line must match the `data-ami-api` value in your snippet character for character.
+> All three values must be **yours**. The tag in the repo points at the team's live system (`ami-blue-phi.vercel.app` and a `supabase.co` address that isn't yours). If any of it is left over, your Ledgerly talks to production instead of your project. The quickest check: `src` starts with `http://localhost:3917`, and `data-ami-api` contains your own project ref.
+
+> [!NOTE]
+> The snippet is safe to be public. The public id only identifies your deployment; Ami's server refuses every page that isn't on the deployment's allowed origins, and applies its own rate limits. Security lives on Ami's side, not in the host page.
 
 3. Save the file (**Ctrl+S**, or **Cmd+S** on macOS). Close the untitled tab with the snippet and choose **Don't Save**.
-4. Restart the apps so Ledgerly reads the new values: in the app terminal press **Ctrl+C**, then run `npm run dev`. Wait for both `Local:` lines.
+4. Reload Ledgerly in the browser. Vite picks up the change by itself; no restart needed.
 5. Check the widget script is reachable: open **http://localhost:3917/widget/ami.js**. The browser should show a page of dense JavaScript code. That's the widget. If you get an error page instead, the dashboard isn't running.
 
 > [!TIP]
@@ -547,7 +536,7 @@ This is what the project is for: a visitor asked in their own words, and Ami sho
 Every approval you give or refuse is recorded on the **Executions** page.
 
 > [!TIP]
-> **Ask Claude:** "Walk me through, file by file, what happens when a visitor types a question into Ami inside Ledgerly. Start at demo-saas/src/ami.ts, then the widget in widget/src, then supabase/functions/widget/index.ts. Stick to the main steps, name the file for each one, and only read files."
+> **Ask Claude:** "Walk me through, file by file, what happens when a visitor types a question into Ami inside Ledgerly. Start at the Ami script tag in demo-saas/index.html, then the widget in widget/src, then supabase/functions/widget/index.ts. Stick to the main steps, name the file for each one, and only read files."
 >
 > Habit to notice: you gave Claude a starting point and a route through the code. That keeps the answer focused, and you can open each file it names to follow along.
 
@@ -589,7 +578,7 @@ That's a good moment to ask Claude Code to explain it (paste only the error line
 - [ ] **Agents** shows your agent with a **Model connected** chip.
 - [ ] (Optional) **Knowledge** shows `1 published` source, attached to your agent.
 - [ ] **Website deployments** shows an **Active** deployment with the tag `http://localhost:5500`.
-- [ ] `demo-saas/.env` holds your own three values, with no team production addresses left.
+- [ ] The Ami snippet in `demo-saas/index.html` holds your own values, with no team production addresses left, and `git status` doesn't list `demo-saas/index.html`.
 - [ ] At http://localhost:5500, the **Ask Ami** button appears, Ami answers "How do I create an invoice?" and points at the controls, and the request appears in **Executions**.
 
 ## Troubleshooting
@@ -619,11 +608,11 @@ That's a good moment to ask Claude Code to explain it (paste only the error line
 | **The provider didn't accept this connection.** | The key is wrong or the provider account can't be used yet. Copy the whole key again and check the account has credit and is the right provider. Then **Fix the key** and **Save and test** ([Step 3.4](#step-34--connect-a-model-provider)). |
 | **Draft with Ami** is greyed out, or the model picker next to it says "No model with tool calling" | Type at least a few words in the box first. If it's still greyed out, your connection has no model that can plan: open **Model providers**, click **Test** and **View models**, or start from a template instead. |
 | The agent studio's **Model** dropdown is empty | Click **Reload catalogs**. If it stays empty, open **Model providers**, click **Test** on your connection, and read the message. |
-| No **Ask Ami** button in Ledgerly | Check that `VITE_AMI_AGENT` is set in **`demo-saas/.env`** (not the root `.env`), that you restarted `npm run dev`, and that the dashboard is running (http://localhost:3917/widget/ami.js must load). The browser console says "[Ledgerly] Ami widget not loaded: set VITE_AMI_AGENT ..." when the value is empty. |
-| The widget says **This website is not allowed to use this assistant** | The deployment's allowed origin doesn't match the address in your browser bar. Open Ledgerly at exactly `http://localhost:5500` (not `127.0.0.1`). If the deployment's tag isn't exactly `http://localhost:5500`, revoke it and create a new one ([Step 3.7](#step-37--see-ami-inside-ledgerly)). Then update `VITE_AMI_AGENT` and restart. |
-| The widget says **This assistant is not available** | Ledgerly is using a public id that doesn't exist where it's asking. Either `VITE_AMI_AGENT` is wrong or belongs to a revoked deployment, or `VITE_AMI_API` still points at the team's address instead of `https://<your-ref>.supabase.co/functions/v1/widget`. Fix `demo-saas/.env` and restart. |
+| No **Ask Ami** button in Ledgerly | Check that the Ami `<script>` tag in `demo-saas/index.html` has your `data-agent`, that you reloaded the page, and that the dashboard is running (http://localhost:3917/widget/ami.js must load). The browser console shows a failed request for `ami.js` when the `src` is wrong. |
+| The widget says **This website is not allowed to use this assistant** | The deployment's allowed origin doesn't match the address in your browser bar. Open Ledgerly at exactly `http://localhost:5500` (not `127.0.0.1`). If the deployment's tag isn't exactly `http://localhost:5500`, revoke it and create a new one ([Step 3.7](#step-37--see-ami-inside-ledgerly)). Then paste the new snippet into `demo-saas/index.html` and reload. |
+| The widget says **This assistant is not available** | Ledgerly is using a public id that doesn't exist where it's asking. Either `data-agent` is wrong or belongs to a revoked deployment, or `data-ami-api` still points at the team's address instead of `https://<your-ref>.supabase.co/functions/v1/widget`. Fix the snippet in `demo-saas/index.html` and reload. |
 | The widget says **Request failed (401).** | The `widget` function was deployed with JWT verification on. Redeploy with `npx supabase@3 functions deploy --use-api --no-verify-jwt` ([Module 2, Step 2.6](02-supabase-vercel-mcp.md#step-26--deploy-the-edge-functions)). |
-| The widget says **Request failed (404).** or **Not found** | The `widget` function isn't deployed, or `VITE_AMI_API` has a typo (it must end in `/functions/v1/widget`). Check both, then restart. |
+| The widget says **Request failed (404).** or **Not found** | The `widget` function isn't deployed, or `data-ami-api` has a typo (it must end in `/functions/v1/widget`). Check both, then reload. |
 | Ami replies **This assistant has no planning model yet.** | Open the agent, go to its **Models** step, choose a connection and model under **Planning**, and click **Save agent** ([Step 3.5](#step-35--create-your-first-agent)). |
 | **Switch to Do it for me** does nothing useful, or Ami only points | The agent has no website actions. In the studio, turn on the options under **What it may do** ([Step 3.5](#step-35--create-your-first-agent)) and save. |
 | Everything worked yesterday, today nothing loads | Your free Supabase project may be paused. Open it in the Supabase dashboard and click **Resume project**. |

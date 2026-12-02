@@ -129,7 +129,7 @@ If you'd rather keep the project, ask the team lead.
 
 ## Step 2.3 — Copy your project URL and key into .env
 
-The Ami dashboard on your computer reads two values from the `.env` file you created in [Module 1, Step 1.7](01-getting-started.md#step-17--create-your-env-files). They tell it which Supabase project to talk to.
+The Ami dashboard on your computer reads two values from the `.env` file you created in [Module 1, Step 1.7](01-getting-started.md#step-17--create-your-env-file). They tell it which Supabase project to talk to.
 
 Supabase gives each project two kinds of **API keys** (passwords that apps use to talk to the project):
 
@@ -166,27 +166,6 @@ Rules that trip people up:
 
 > [!TIP]
 > Not sure where the URL is? Click **Connect** at the top of any project page. The dialog shows your Project URL and the publishable key, often as `.env` lines for a chosen framework. Copy only the **values** into your file, keeping this repo's variable names. <!-- verify: contents of the Connect dialog for a React/Vite app -->
-
-6. Now fix the last line of `demo-saas/.env`. In Module 1 you left `<your-ref>` in it as a placeholder. Open the file:
-
-**Windows (PowerShell)**
-```powershell
-code demo-saas\.env
-```
-
-**macOS (Terminal)**
-```bash
-code demo-saas/.env
-```
-
-Replace `<your-ref>` with your real ref in the `VITE_AMI_API` line, then save. Leave `VITE_AMI_AGENT=` empty; you fill it in Module 3. `VITE_AMI_SCRIPT_URL` stays `http://localhost:3917/widget/ami.js`.
-
-```text
-VITE_AMI_API=https://<your-ref>.supabase.co/functions/v1/widget
-```
-
-> [!WARNING]
-> If `demo-saas/.env` still shows an address that isn't yours in `VITE_AMI_SCRIPT_URL` or `VITE_AMI_API` (for example a `vercel.app` address you didn't create), you skipped part of Module 1, Step 1.7. Fix both lines now. Otherwise your local Ledgerly would talk to the team's live system.
 
 **Check it worked** without printing any values. These commands show only the variable names in your root `.env`:
 
@@ -931,33 +910,22 @@ vercel project create ledgerly-<your-github-username>
 vercel project update ledgerly-<your-github-username> --root-directory demo-saas --framework vite --yes
 ```
 
-2. Add the widget's script address (from your own Vercel dashboard copy) and your own widget API:
-
-**Windows (PowerShell) and macOS (Terminal)**
-```bash
-vercel env add VITE_AMI_SCRIPT_URL --environment "production,preview,development" --type config --value "https://ami-<your-github-username>.vercel.app/widget/ami.js" --yes --project ledgerly-<your-github-username>
-vercel env add VITE_AMI_API --environment "production,preview,development" --type config --value "https://<your-ref>.supabase.co/functions/v1/widget" --yes --project ledgerly-<your-github-username>
-```
-
-Both values must be yours. If you leave them out, Ledgerly's code falls back to the team's live addresses, where your agent doesn't exist.
-
-3. Deploy once to learn Ledgerly's address (no widget yet):
+2. Deploy once to learn Ledgerly's address. The widget won't work there yet: the snippet in your `demo-saas/index.html` still points at your local deployment.
 
 **Windows (PowerShell) and macOS (Terminal)**
 ```bash
 vercel deploy --prod --project ledgerly-<your-github-username>
 ```
 
-4. In your Ami dashboard, create a website deployment for your agent whose allowed origin is **exactly** the **Aliased** address from step 3, for example `https://ledgerly-<your-github-username>.vercel.app` (no `/` at the end). Copy its public id. [Module 3, Step 3.7](03-run-the-app.md#step-37--see-ami-inside-ledgerly) shows this screen.
-5. Add the public id and deploy again:
+3. In your **deployed** Ami dashboard (`https://ami-<your-github-username>.vercel.app`), create a website deployment for your agent whose allowed origin is **exactly** the **Aliased** address from step 2, for example `https://ledgerly-<your-github-username>.vercel.app` (no `/` at the end). [Module 3, Step 3.7](03-run-the-app.md#step-37--see-ami-inside-ledgerly) shows this screen.
+4. Copy its snippet and paste it over the Ami `<script>` tag in `demo-saas/index.html`, the same way as in Module 3, Step 3.7 Part B. Its `src` now points at your deployed dashboard, not `localhost`. Then deploy again. `vercel deploy` uploads the files on your computer, so your local snippet is what goes live; nothing needs committing.
 
 **Windows (PowerShell) and macOS (Terminal)**
 ```bash
-vercel env add VITE_AMI_AGENT --environment "production,preview,development" --type config --value "<public-id>" --yes --project ledgerly-<your-github-username>
 vercel deploy --prod --project ledgerly-<your-github-username>
 ```
 
-6. Open the Ledgerly address. Ami's helper appears in the corner.
+5. Open the Ledgerly address. Ami's helper appears in the corner.
 
 To check the Root Directory in the dashboard: open the Ledgerly project > **Settings** > **Build and Deployment** > **Root Directory** shows `demo-saas`. Leave **Include files outside the root directory in the Build Step** on.
 
@@ -1004,7 +972,7 @@ How to check it worked: leave Claude Code (`/exit`) and run `claude mcp list` in
 
 ## Done when
 - [ ] Your Supabase project `ami-dev` exists in your own organization, and **Automatically expose new tables** is on.
-- [ ] Your root `.env` has your own `VITE_SUPABASE_URL` and your publishable key, and `demo-saas/.env` has your ref in `VITE_AMI_API`.
+- [ ] Your root `.env` has your own `VITE_SUPABASE_URL` and your publishable key.
 - [ ] **Confirm email** is off, **Site URL** is `http://localhost:3917`, and **Redirect URLs** has `http://localhost:3917/**`.
 - [ ] The check query in Step 2.5 returns `23` and `true`.
 - [ ] **Edge Functions** lists `agents-assist`, `knowledge`, `providers` and `widget`, and the `curl` check returns `This assistant is not available`.

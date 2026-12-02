@@ -11,7 +11,7 @@ Ami is a helper inside your website. This repository holds everything behind it:
 4. [Step 1.4 — Tell Git who you are](#step-14--tell-git-who-you-are)
 5. [Step 1.5 — Log in to GitHub from the terminal](#step-15--log-in-to-github-from-the-terminal)
 6. [Step 1.6 — Get the code](#step-16--get-the-code)
-7. [Step 1.7 — Create your .env files](#step-17--create-your-env-files)
+7. [Step 1.7 — Create your .env file](#step-17--create-your-env-file)
 8. [Step 1.8 — Install Claude Code](#step-18--install-claude-code)
 9. [Step 1.9 — Start in Manual mode while you learn](#step-19--start-in-manual-mode-while-you-learn)
 10. [Step 1.10 — Your first Claude Code session](#step-110--your-first-claude-code-session)
@@ -490,55 +490,49 @@ Here's what's in the repo:
 | `docs/` | Brand rules, architecture notes, and this guide |
 | `.claude/skills/ami-brand/` | A Claude Code skill with Ami's brand and writing rules (more in [Step 1.12](#step-112--claude-code-basics-how-to-work-with-it)) |
 
-## Step 1.7 — Create your .env files
+## Step 1.7 — Create your .env file
 
-The app needs a few settings that are different for every teammate, such as the address of *your own* Supabase project. These are **environment variables**: named settings (`NAME=value`) that a program reads when it starts, kept out of the code itself. This project keeps them in two files called `.env`. You create both now from the example files in the repo and fill them in during Modules 2 and 3.
+The dashboard needs a few settings that are different for every teammate, such as the address of *your own* Supabase project. These are **environment variables**: named settings (`NAME=value`) that a program reads when it starts, kept out of the code itself. This project keeps them in a file called `.env` at the top of the repo. You create it now from the example file and fill it in during Module 2.
 
-1. Make sure your terminal is in the repo folder (`pwd` ends in `ami-inclusive-ai-education`), then copy the two example files. These print nothing when they work.
+> [!NOTE]
+> Ledgerly (`demo-saas/`) has no `.env`. It loads Ami the way any customer website does: with the widget `<script>` snippet pasted into `demo-saas/index.html`. You swap in your own snippet in [Module 3, Step 3.7](03-run-the-app.md#step-37--see-ami-inside-ledgerly).
+
+1. Make sure your terminal is in the repo folder (`pwd` ends in `ami-inclusive-ai-education`), then copy the example file. This prints nothing when it works.
 
 **Windows (PowerShell)**
 ```powershell
 Copy-Item .env.example .env
-Copy-Item demo-saas\.env.example demo-saas\.env
 ```
 
 **macOS (Terminal)**
 ```bash
 cp .env.example .env
-cp demo-saas/.env.example demo-saas/.env
 ```
 
-Check that both files exist:
+Check that the file exists:
 
 **Windows (PowerShell)**
 ```powershell
-Test-Path .env, demo-saas\.env
+Test-Path .env
 ```
 
-You should see `True` twice. `False` means that file is missing: run its `Copy-Item` line again from the repo folder.
+You should see `True`. `False` means the file is missing: run the `Copy-Item` line again from the repo folder.
 
 **macOS (Terminal)**
 ```bash
-ls .env demo-saas/.env
+ls .env
 ```
 
-You should see both names printed. `No such file or directory` means that file is missing: run its `cp` line again from the repo folder.
+You should see `.env` printed. `No such file or directory` means the file is missing: run the `cp` line again from the repo folder.
 
-2. Open both files in VS Code. Use VS Code, not Notepad (it can save the file as `.env.txt`) or Finder (it hides files that start with a dot).
+2. Open it in VS Code. Use VS Code, not Notepad (it can save the file as `.env.txt`) or Finder (it hides files that start with a dot).
 
-**Windows (PowerShell)**
-```powershell
-code .env
-code demo-saas\.env
-```
-
-**macOS (Terminal)**
+**Windows (PowerShell) and macOS (Terminal)**
 ```bash
 code .env
-code demo-saas/.env
 ```
 
-3. Leave the root `.env` as it is for now. It holds placeholders that you replace with your own values in Module 2:
+3. Leave it as it is for now. It holds placeholders that you replace with your own values in Module 2:
 
 ```text
 # Supabase project (Settings -> API). Both are public; row-level security protects the data.
@@ -546,35 +540,19 @@ VITE_SUPABASE_URL=https://your-project.supabase.co
 VITE_SUPABASE_ANON_KEY=eyJ...
 ```
 
-4. **Change `demo-saas/.env` now.** The example file ships with the team's production addresses in the last two lines, and the Ledgerly code also falls back to production when those lines are empty. If you kept them, your local Ledgerly would talk to the team's live system. Select everything in the file (**Ctrl+A** / **Cmd+A**), replace it with exactly this, then save with **Ctrl+S** (Windows) or **Cmd+S** (macOS):
-
-```text
-# Public id of the Ami deployment to load. Leave empty to run without the widget.
-VITE_AMI_AGENT=
-# Widget script URL (optional).
-VITE_AMI_SCRIPT_URL=http://localhost:3917/widget/ami.js
-# Widget API base URL (optional).
-VITE_AMI_API=https://<your-ref>.supabase.co/functions/v1/widget
-```
-
-Keep `<your-ref>` as it is for now. You'll replace it with your Supabase project ref in Module 2. The comments say "optional", but for us all three values are required. If the team lead has already updated the example file and it shows these lines, just check that they match. When it's saved, the dot on the file's tab disappears.
-
 Here is every variable the code reads, and where each value comes from:
 
-| File | Variable | What it holds | Where the value comes from |
-|---|---|---|---|
-| `.env` | `VITE_SUPABASE_URL` | Your Supabase project's address: `https://<your-ref>.supabase.co` | Your own Supabase project ([Module 2, Step 2.3](02-supabase-vercel-mcp.md#step-23--copy-your-project-url-and-key-into-env)) |
-| `.env` | `VITE_SUPABASE_ANON_KEY` | Your project's **publishable** key, `<your-publishable-key>` (starts with `sb_publishable_`). The name still says ANON; that's expected | Your own Supabase project ([Module 2, Step 2.3](02-supabase-vercel-mcp.md#step-23--copy-your-project-url-and-key-into-env)) |
-| `demo-saas/.env` | `VITE_AMI_AGENT` | The public id of your Ami website deployment: `<public-id>` | Your Ami dashboard ([Module 3, Step 3.7](03-run-the-app.md#step-37--see-ami-inside-ledgerly)) |
-| `demo-saas/.env` | `VITE_AMI_SCRIPT_URL` | Where Ledgerly loads the widget script from | Always `http://localhost:3917/widget/ami.js` on your computer (done) |
-| `demo-saas/.env` | `VITE_AMI_API` | Your widget server function: `https://<your-ref>.supabase.co/functions/v1/widget` | Your Supabase project ref ([Module 2, Step 2.2](02-supabase-vercel-mcp.md#step-22--create-your-supabase-project)) |
+| Variable | What it holds | Where the value comes from |
+|---|---|---|
+| `VITE_SUPABASE_URL` | Your Supabase project's address: `https://<your-ref>.supabase.co` | Your own Supabase project ([Module 2, Step 2.3](02-supabase-vercel-mcp.md#step-23--copy-your-project-url-and-key-into-env)) |
+| `VITE_SUPABASE_ANON_KEY` | Your project's **publishable** key, `<your-publishable-key>` (starts with `sb_publishable_`). The name still says ANON; that's expected | Your own Supabase project ([Module 2, Step 2.3](02-supabase-vercel-mcp.md#step-23--copy-your-project-url-and-key-into-env)) |
 
-5. Check that Git ignores both files. They're listed in the repo's `.gitignore` file, so Git never uploads them.
+4. Check that Git ignores the file. It's listed in the repo's `.gitignore` file, so Git never uploads it.
 
 **Windows (PowerShell) and macOS (Terminal)**
 ```bash
 git status
-git check-ignore -v .env demo-saas/.env
+git check-ignore -v .env
 ```
 
 You should see:
@@ -584,7 +562,6 @@ Your branch is up to date with 'origin/main'.
 
 nothing to commit, working tree clean
 .gitignore:1:.env	.env
-.gitignore:10:demo-saas/.env	demo-saas/.env
 ```
 
 If `git status` lists a `.env` file, its name or location is wrong (for example `.env.txt`). See [Troubleshooting](#troubleshooting).
@@ -593,7 +570,7 @@ If `git status` lists a `.env` file, its name or location is wrong (for example 
 > Never commit a `.env` file, and never paste its contents into a chat, an issue, a pull request or a prompt to Claude. Every variable that starts with `VITE_` is shipped to the browser, so it's public by design. That's also why you must **never** put a secret key (`sb_secret_...` or `service_role`) in any `VITE_` variable.
 
 > [!NOTE]
-> The app reads `.env` only when it starts. Whenever you change a `.env` file later, stop `npm run dev` and start it again (Module 3 shows how).
+> The app reads `.env` only when it starts. Whenever you change it later, stop `npm run dev` and start it again (Module 3 shows how).
 
 ## Step 1.8 — Install Claude Code
 
@@ -877,9 +854,9 @@ How the panel relates to the terminal version:
 > Want the panel to always start in Manual, whatever you picked last? Open VS Code's settings (**Ctrl+,** / **Cmd+,**), search for `initialPermissionMode`, and set **Claude Code: Initial Permission Mode** to `default`.
 
 > [!TIP]
-> **Ask Claude:** open `demo-saas/src/ami.ts`, select the `loadAmi` function, then ask in the panel: "Explain the selected code line by line for a beginner. Why does it check VITE_AMI_AGENT first, and what happens when the other two values are empty? Don't change anything."
+> **Ask Claude:** open `demo-saas/index.html`, select the Ami `<script>` tag near the bottom, then ask in the panel: "Explain the selected tag line by line for a beginner. What do data-agent and data-ami-api do, and why is it safe for this tag to be public? Don't change anything."
 >
-> This teaches you to point Claude at exact code. The answer also shows why you changed `demo-saas/.env` in Step 1.7.
+> This teaches you to point Claude at exact code. The answer also shows why Ami's security lives on Ami's side, not in the page.
 
 > [!NOTE]
 > Prefer no terminal at all? The **Claude desktop app** includes Claude Code. Download it from https://claude.ai/claude-code/desktop-download, sign in, open the **Code** tab, choose **Local**, then **Open folder…** and pick your `ami-inclusive-ai-education` folder. Before your first message, check that the mode selector under the prompt box says **Manual**. You'll still need the terminal for the other tools in this guide.
@@ -892,7 +869,7 @@ This is your reference for working with Claude Code. Come back to it whenever yo
 
 | Type or press | What it does | Example or tip |
 |---|---|---|
-| `@` + a file name | Adds that file to your message (start typing, then **Tab** to pick) | `explain @demo-saas/src/ami.ts` |
+| `@` + a file name | Adds that file to your message (start typing, then **Tab** to pick) | `explain @demo-saas/index.html` |
 | `!` + a command | Runs a terminal command yourself, and shows Claude the output (terminal only) | `!git status` |
 | **Esc** | Stops Claude mid-answer. It keeps the work done so far. On a permission prompt, Esc means **No** | Use it as soon as Claude heads the wrong way |
 | **Esc** **Esc** (on an empty prompt) | Opens the rewind menu to go back to an earlier point, code and conversation (same as `/rewind`). If the prompt has text, Esc Esc clears it instead | Undo a change you don't like |
@@ -1018,7 +995,7 @@ This time Claude asks before running some of the commands. For each prompt, read
 - [ ] `git config --global user.email` prints your `@users.noreply.github.com` address.
 - [ ] `gh auth status` shows `Logged in to github.com account <your-github-username>`.
 - [ ] The repo is in `$HOME\code\ami-inclusive-ai-education` (Windows) or `~/code/ami-inclusive-ai-education` (macOS), and it opens in VS Code without Restricted Mode.
-- [ ] `.env` and `demo-saas/.env` exist, `demo-saas/.env` points at `localhost` and `<your-ref>`, and `git status` says `working tree clean`.
+- [ ] `.env` exists and `git status` says `working tree clean`.
 - [ ] `claude --version` works in a new terminal, and `claude doctor` shows `No installation issues found.` (or at least no errors).
 - [ ] `claude` in the repo shows `⏸ manual mode on`, and you declined the team lead's `supabase` server (or weren't asked).
 - [ ] The Claude Code panel opens in VS Code, you're signed in, and it shows **Manual**.
@@ -1038,7 +1015,7 @@ This time Claude asks before running some of the commands. For each prompt, read
 | Git opened a strange full-screen editor with `~` on every line (Vim) | Press **Esc**, type `:wq` and press **Enter** to save and leave. Then run `git config --global core.editor "code --wait"` so it doesn't happen again. |
 | `gh repo view ... viewerPermission` prints `READ` | Accept the repository invitation ([Step 1.1](#step-11--what-you-need-before-you-start)), then run the check again. |
 | `gh repo clone` says the folder `already exists and is not an empty directory` | You cloned before. Run `cd ami-inclusive-ai-education` and carry on with `git status`. |
-| `git status` lists `.env`, `.env.txt` or `demo-saas/.env` | The file has the wrong name or is in the wrong folder. Rename it to exactly `.env` in VS Code's Explorer (right-click > **Rename**), and never `git add` it. |
+| `git status` lists `.env` or `.env.txt` | The file has the wrong name or is in the wrong folder. Rename it to exactly `.env` in VS Code's Explorer (right-click > **Rename**), and never `git add` it. |
 | The Claude login page doesn't open | Press `c` in the terminal to copy the login link and paste it into your browser. If the browser then shows a code, paste it at **Paste code here if prompted**. |
 | After login, Claude Code says your plan doesn't include Claude Code | The free Claude plan doesn't include it. Upgrade to Pro or Max (or ask the team lead about a Team seat), then run `/login` inside Claude Code. <!-- verify: exact message shown to a free-plan account --> |
 | `The token '&&' is not a valid statement separator` | You're in PowerShell and pasted a command meant for another shell. Use the PowerShell version of the command, and run lines one at a time. |

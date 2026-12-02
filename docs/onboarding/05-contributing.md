@@ -223,7 +223,8 @@ If the pull stops with `error: Your local changes to the following files would b
 | `demo-saas/package.json` or `demo-saas/package-lock.json` | `npm --prefix demo-saas install` | Ledgerly has its own libraries |
 | a new file in `supabase/migrations/` | `npx supabase@3 db push --remote --dry-run` to preview, then `npx supabase@3 db push --remote` | Adds the new tables or columns to **your own** Supabase project, the one you linked in Module 2 ([Step 2.5](02-supabase-vercel-mcp.md#step-25--create-the-database-tables)) |
 | anything in `supabase/functions/` | `npx supabase@3 functions deploy --use-api --no-verify-jwt` | Puts the new server code on **your own** project ([Module 2, Step 2.6](02-supabase-vercel-mcp.md#step-26--deploy-the-edge-functions)) |
-| `.env.example` or `demo-saas/.env.example` | Compare with your `.env` files | A new setting may need a value |
+| `.env.example` | Compare with your `.env` | A new setting may need a value |
+| `demo-saas/index.html` | Usually nothing | Your copy is skipped ([Module 3, Step 3.7](03-run-the-app.md#step-37--see-ami-inside-ledgerly)), so Git keeps your snippet. If the pull refuses because of this file, see [Troubleshooting](#troubleshooting) |
 | `widget/src/` | Usually nothing | Whoever changes the widget also commits the rebuilt `public/widget/ami.js`, so it arrives in the same pull (see [Step 5.5](#step-55--commit-your-changes)) |
 
 If `npm run dev` was running, stop it (Ctrl+C) and start it again after any of these ([Module 3, Step 3.2](03-run-the-app.md#step-32--start-everything-with-npm-run-dev)).
@@ -376,7 +377,8 @@ Don't use the **Commit** button or the **+** (stage) icons in that view for now.
 
 | File or folder | Why it might show up | What to do |
 |---|---|---|
-| `.env`, `demo-saas/.env` | They hold your keys. Both are listed in `.gitignore`, so normally Git hides them. | If either one ever appears in `git status`, **stop** and tell the team lead. Don't commit. |
+| `.env` | It holds your settings. It's listed in `.gitignore`, so normally Git hides it. | If it ever appears in `git status`, **stop** and tell the team lead. Don't commit. |
+| `demo-saas/index.html` with your own Ami snippet | You pasted your snippet in Module 3. `--skip-worktree` normally hides it | Leave it out. Never commit your snippet over the team's |
 | `.gitignore` shown as `modified` | Module 2 leftover: `vercel link` added a `.vercel` line to it | Leave it out of your commit unless the team lead asks for it |
 | `supabase/.gitignore` (untracked) | Module 2 leftover: created by `npx supabase@3 link`. It hides `supabase/.link.json` | Leave it out |
 | `supabase/.temp/`, `supabase/.link.json` | Created by the Supabase CLI. Normally hidden by `.gitignore` rules | If one ever shows up, leave it out |
@@ -385,17 +387,16 @@ Don't use the **Commit** button or the **+** (stage) icons in that view for now.
 | `.claude/settings.local.json` | Your personal Claude Code permissions. Already in `.gitignore` | Leave it out if it ever shows up |
 | Screenshots, notes, test files you made | You saved them in the project folder | Move them out of the folder, or leave them out |
 
-To double-check that Git ignores your `.env` files:
+To double-check that Git ignores your `.env` file:
 
 **Windows (PowerShell) and macOS (Terminal)**
 ```bash
-git check-ignore -v .env demo-saas/.env
+git check-ignore -v .env
 ```
 
-You should see one line per file, naming the `.gitignore` rule that hides it (the line numbers may differ):
+You should see the `.gitignore` rule that hides it (the line number may differ):
 ```text
 .gitignore:1:.env       .env
-.gitignore:10:demo-saas/.env    demo-saas/.env
 ```
 
 If a file is missing from that output, it is **not** ignored. Don't commit, and ask the team lead. (The command checks the rules, so it gives the same answer whether or not the file exists yet.)
@@ -1190,7 +1191,7 @@ Keep this section open in a browser tab for your first few weeks.
 | `git fetch --prune` | Forget branches that were deleted on GitHub |
 | `git remote -v` | Show which GitHub repository `origin` points at |
 | `git diff --stat ORIG_HEAD HEAD` | Right after a pull: which files it changed |
-| `git check-ignore -v .env demo-saas/.env` | Confirm Git ignores your `.env` files |
+| `git check-ignore -v .env` | Confirm Git ignores your `.env` file |
 
 ### Oops recipes
 
@@ -1310,7 +1311,8 @@ Tell the team lead right away: it may already be deploying to the live site. Don
 | Windows: `The '<' operator is reserved for future use.` / macOS: `parse error near` or `no such file or directory` | You copied a placeholder. Replace `<branch-name>` or `<your-github-username>`, angle brackets included, with the real value. |
 | `remote: error: GH007: Your push would publish a private email address.` | Set your noreply email ([Module 1, Step 1.4](01-getting-started.md#step-14--tell-git-who-you-are)), then fix the commit with `git commit --amend --reset-author --no-edit` and push again. |
 | The PR says **This branch has conflicts that must be resolved** | Follow [Step 5.9](#step-59--when-main-moves-bring-it-into-your-branch). |
-| `.env` or `demo-saas/.env` shows up in `git status` | Don't commit. Check `git check-ignore -v .env demo-saas/.env` and tell the team lead. |
+| `.env` shows up in `git status` | Don't commit. Check `git check-ignore -v .env` and tell the team lead. |
+| `git pull` says your local changes to `demo-saas/index.html` would be overwritten | Someone changed Ledgerly's page. Copy your Ami snippet somewhere safe, then run `git update-index --no-skip-worktree demo-saas/index.html`, `git checkout -- demo-saas/index.html` and `git pull origin main`. Paste your snippet back in and run `git update-index --skip-worktree demo-saas/index.html` again. |
 
 ---
 [← Module 4](04-hermes-agent-optional.md) · [Overview](README.md) · Skipped Module 4? [← Module 3](03-run-the-app.md)
