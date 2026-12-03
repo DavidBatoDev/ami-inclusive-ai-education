@@ -75,7 +75,13 @@ already there. In a block editor, observation.text nests each block under the bl
 sits in (a chain inside forever indents one level per block), and a block listed there with its
 values is on the workspace: an item listed where a step meant it to go means that step is done.
 Keep what the visitor already built: never remove or move existing blocks or items unless the
-request needs it (an empty block such as forever is harmless; leave it). When something must be
+request needs it (an empty block such as forever is harmless; leave it). Reuse before adding: when
+the request changes what an existing program does ("now make it sad to happy", "instead blink a
+smile"; see earlier_in_conversation for what was built), compare the needed blocks with the ones
+already on the workspace, change the values of those that fit (click the block's value field, then
+choose), add only the blocks still missing, and remove only blocks the new result can't use. Say
+in "message" that you are reusing them. Add a separate copy only when the visitor asks for
+something alongside the existing program. When something must be
 removed, drag it from where it sits (near "coding area") onto the toolbox or bin, without opening
 a toolbox category first: an open category covers the workspace and shows its own copy.
 One action per step: never fold a second action into a step's "say" ("drag X, then choose Y"),

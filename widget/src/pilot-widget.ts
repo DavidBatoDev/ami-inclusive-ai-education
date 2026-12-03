@@ -1579,13 +1579,14 @@ export class PilotWidget {
     const found = this.surface.findGuideTarget(step, { prefer });
     if (!found || actionOf(step) !== "drag" || !step.drop) return found;
     // "Drag a second show icon into forever": the copy already in a forever is the first one, not
-    // the item to drag. Pick a fresh copy (from the palette), or the found one when there is none.
+    // the item to drag. Pick a fresh copy (from the palette). With none shown (its category is
+    // closed) the step's item is missing: dragging the placed copy would pull the blocks under it
+    // along, so report it missing and let the category be reopened or the step planned again.
     const destinations = this.surface.namedLike(step.drop.label);
     const settled = (candidate: Element) =>
       destinations.some((place) => place !== candidate && place.contains(candidate));
-    const element = settled(found)
-      ? (this.surface.findGuideTarget(step, { prefer, exclude: settled }) ?? found)
-      : found;
+    const element = settled(found) ? this.surface.findGuideTarget(step, { prefer, exclude: settled }) : found;
+    if (!element) return null;
     const drop = this.surface.findDropTarget(step.drop, element);
     if (!drop || !(drop.contains(element) || element.contains(drop))) return element;
     return this.surface.findGuideTarget(step, {
