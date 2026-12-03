@@ -25,6 +25,24 @@ Ami runs on **Supabase**: Postgres with row-level security, Auth, Storage, Vault
 
 ## Architecture
 
+![Ami system architecture: the web dashboard on Vercel, the widget on the business's website, and the Supabase project (Auth, Edge Functions, Postgres with pgvector, Vault, Storage, embeddings) calling OpenAI and Anthropic](docs/architecture/ami-architecture-1-system.drawio.png)
+
+<details>
+<summary><b>What happens when a visitor asks</b>: session, observe, plan, approve, act, verify, hand back</summary>
+
+![Sequence of a visitor task: the widget starts a session, observes the page, the widget function retrieves published knowledge and asks the model for one step, the visitor approves, the widget acts and the function verifies the result](docs/architecture/ami-architecture-2-visitor-task-flow.drawio.png)
+
+</details>
+
+<details>
+<summary><b>Data model</b>: every table, grouped by domain, with its foreign keys</summary>
+
+![Postgres data model: workspaces, providers and usage, agents and knowledge, and the website runtime tables with their relationships](docs/architecture/ami-architecture-3-data-model.drawio.png)
+
+</details>
+
+The images open directly in [draw.io](https://app.diagrams.net) because each PNG embeds its diagram. The source is [docs/architecture/ami-architecture.drawio](docs/architecture/ami-architecture.drawio) (three pages); see [docs/architecture/README.md](docs/architecture/README.md) to change it.
+
 | Part | Where | What |
 |---|---|---|
 | Web dashboard | `src/web/` (React 19, Vite, Tailwind 4) | Auth, welcome tour, Overview, Agents + studio, Model providers, Knowledge, Website deployments, Executions, Usage, Workspace settings |

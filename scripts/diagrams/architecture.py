@@ -56,13 +56,13 @@ class Page:
             f'<mxGeometry x="{x}" y="{y}" width="{w}" height="{h}" as="geometry"/></mxCell>')
         return cid
 
-    def edge(self, src, tgt, text="", style=EDGE, extra="", points=()) -> str:
+    def edge(self, src, tgt, text="", style=EDGE, extra="", points=(), pos=0.0) -> str:
         cid = self._id("e")
         pts = "".join(f'<mxPoint x="{px}" y="{py}"/>' for px, py in points)
         pts = f'<Array as="points">{pts}</Array>' if pts else ""
         self.cells.append(
             f'<mxCell id="{cid}" value="{escape(text)}" style="{style}{extra}" edge="1" parent="1" '
-            f'source="{src}" target="{tgt}"><mxGeometry relative="1" as="geometry">{pts}</mxGeometry></mxCell>')
+            f'source="{src}" target="{tgt}"><mxGeometry x="{pos}" relative="1" as="geometry">{pts}</mxGeometry></mxCell>')
         return cid
 
     def line(self, x1, y1, x2, y2, text="", style=EDGE) -> str:
@@ -90,224 +90,221 @@ def title(p: Page, t: str, sub: str):
 # Page 1 — System architecture
 # ------------------------------------------------------------------------------------------------
 def system() -> Page:
-    p = Page("1 · System architecture", 1840, 1180)
+    p = Page("1 · System architecture", 1960, 1200)
     title(p, "Ami — system architecture",
           "Multi-tenant AI helper for a business's own website. Dashboard on Vercel, everything else on Supabase. "
           "Blue = public widget plane · gray = signed-in dashboard plane · dashed = secrets.")
 
-    # Actors
-    admin = p.box("Business<br>owner / admin / member", 22, 300, 40, 70, ACTOR, "actor")
-    visitor = p.box("Website<br>visitor", 22, 880, 40, 70, ACTOR, "actor")
+    admin = p.box("Business<br>team", 70, 300, 40, 70, ACTOR, "actor")
+    visitor = p.box("Website<br>visitor", 70, 900, 40, 70, ACTOR, "actor")
 
-    # --- Column A: dashboard --------------------------------------------------------------------
+    # --- Column A: dashboard (x 150–520) --------------------------------------------------------
+    A = 150
     dash = p.box(label("Web dashboard — src/web/",
-                       sub="Hosted on Vercel (static Vite build) · React 19 · Vite 8 · Tailwind 4 · "
-                           "brand kit in src/brand, src/components/ui"),
-                 110, 90, 370, 570, CONTAINER, "dash")
+                       sub="Hosted on Vercel (static Vite build, deployed on git push) · React 19 · Vite 8 · "
+                           "Tailwind 4 · brand kit in src/brand, src/components/ui"),
+                 A, 90, 370, 570, CONTAINER, "dash")
     screens = [
         ("Auth + welcome tour", "auth.tsx · welcome.tsx (6 slides)"),
         ("Workspace + settings", "workspace.tsx · settings.tsx"),
         ("Overview", "overview.tsx"),
         ("Agents + Agent studio", "agents.tsx · agent-studio.tsx"),
-        ("Model providers", "providers.tsx (BYOK or Ami credits)"),
+        ("Model providers", "providers.tsx · BYOK / credits"),
         ("Knowledge", "knowledge*.tsx · uploads.tsx"),
-        ("Website deployments", "deployments.tsx · install snippet"),
-        ("Executions", "steps, approvals, events, citations"),
+        ("Website deployments", "deployments.tsx · snippet"),
+        ("Executions", "steps, approvals, citations"),
         ("Usage", "usage.tsx · cost per model call"),
-        ("Templates", "screens/templates · AI-drafted starts"),
+        ("Templates", "screens/templates"),
     ]
     for i, (t, s) in enumerate(screens):
-        p.box(label(t, sub=s), 125 + (i % 2) * 172, 160 + (i // 2) * 56, 166, 48, NODE, "scr")
+        p.box(label(t, sub=s), A + 15 + (i % 2) * 172, 165 + (i // 2) * 56, 166, 48, NODE, "scr")
     api = p.box(label("api.ts — data access",
                       "supabase-js client with the public anon key + the user's JWT.<br>"
                       "Direct table reads/writes · functions.invoke() · Storage uploads"),
-                125, 455, 340, 70, ACCENT, "api")
+                A + 15, 455, 340, 70, ACCENT, "api")
     static = p.box(label("Static asset /widget/ami.js",
-                         "Built by npm run build:widget (widget/ → public/widget/).<br>"
-                         "vercel.json: CORS *, cache 5 min; SPA rewrite for all other paths"),
-                   125, 540, 340, 70, NODE, "static")
+                         "Built by npm run build:widget (widget/ → public/widget/), served by Vercel.<br>"
+                         "vercel.json: CORS *, cache 5 min; SPA rewrite for other paths"),
+                   A + 15, 545, 340, 80, NODE, "static")
 
     # --- Column A: host site + widget -----------------------------------------------------------
     p.box(label("Business website / web app",
                 sub="Any origin on the deployment's allowlist. Demo: demo-saas/ Codebit "
                     "(Blockly + Monaco + micro:bit simulator)"),
-          110, 700, 370, 450, CONTAINER, "host")
+          A, 710, 370, 460, CONTAINER, "host")
     snippet = p.box(label("Install snippet before &lt;/body&gt;",
                           "&lt;script src=\"…/widget/ami.js\" data-agent=\"&lt;public id&gt;\"<br>"
                           "data-ami-api=\"…/functions/v1/widget\" defer&gt;"),
-                    125, 765, 340, 56, NODE, "snip")
+                    A + 15, 775, 340, 56, NODE, "snip")
     widget = p.box(label("Ami widget — widget/src → ami.js",
                          sub="Shadow DOM: host CSS can't reach in; never reads host styles"),
-                   125, 835, 340, 300, GROUP, "widget")
+                   A + 15, 845, 340, 310, GROUP, "widget")
     mods = [
-        ("pilot-widget.ts", "launcher, chat, step card, Back/Next, approvals"),
-        ("pilot-state.ts", "session + task state (zod schemas)"),
+        ("pilot-widget.ts", "launcher, chat, step card, Back/Next"),
+        ("pilot-state.ts", "session + task state (zod)"),
         ("page-surface.ts", "observe the page, run commands"),
         ("accessible.ts", "a11y tree, sensitive-field redaction"),
         ("pointer.ts · visibility.ts", "on-page pointer, true visibility"),
         ("page-activity.ts", "wait until fetch + DOM settle"),
-        ("drag-watch.ts", "verify drag-and-drop guide steps"),
+        ("drag-watch.ts", "verify drag-and-drop steps"),
         ("label-match · dock · markdown", "label match, docking, safe text"),
     ]
     for i, (t, s) in enumerate(mods):
-        p.box(label(t, sub=s), 135 + (i % 2) * 162, 880 + (i // 2) * 62, 156, 54, NODE, "mod")
+        p.box(label(t, sub=s), A + 25 + (i % 2) * 162, 892 + (i // 2) * 64, 156, 56, NODE, "mod")
 
-    # --- Column B: Supabase ---------------------------------------------------------------------
+    # --- Column B: Supabase (x 620–1520) --------------------------------------------------------
+    S = 620
     p.box(label("Supabase project", sub="Postgres · Auth · Edge Functions (Deno) · Vault · Storage · AI embeddings"),
-          540, 90, 880, 1060, CONTAINER, "supa")
-    auth = p.box(label("Supabase Auth", "Email + password · issues JWTs for dashboard users<br>"
-                                        "(email confirmation on in production)"),
-                 560, 140, 300, 56, NODE, "auth")
+          S, 90, 900, 1080, CONTAINER, "supa")
+    auth = p.box(label("Supabase Auth", "Email + password · issues JWTs for dashboard users"),
+                 S + 20, 148, 300, 48, NODE, "auth")
     p.box(label("Trust planes",
-                "<b>Dashboard</b>: user JWT → RLS, or function checks role then uses service role.<br>"
+                "<b>Dashboard</b>: user JWT → RLS, or a function checks the role, then uses the service role.<br>"
                 "<b>Widget</b>: no Supabase session; the widget function enforces origin + session token itself."),
-          880, 140, 520, 56, TEXT, "planes")
+          S + 340, 146, 540, 50, TEXT, "planes")
 
-    fns = p.box(label("Edge Functions — supabase/functions/"), 560, 215, 840, 335, GROUP, "fns")
-    fx = [575, 780, 985, 1190]
-    f_prov = p.box(label("providers", "create (validates key by listing models) · update · revoke · test · "
-                                      "models<br><br>Owner/admin only. Keys go straight to Vault; responses never "
-                                      "include a key or its Vault id."),
-                   fx[0], 250, 195, 165, NODE, "fn")
-    f_assist = p.box(label("agents-assist", "Drafts or revises an agent with one <i>propose_agent</i> tool call: "
-                                            "name, description, instructions, style, allowed website actions, "
-                                            "approval mode."),
-                     fx[1], 250, 195, 165, NODE, "fn")
+    fns = p.box(label("Edge Functions — supabase/functions/"), S + 20, 225, 840, 330, GROUP, "fns")
+    fx = [S + 35, S + 240, S + 445, S + 650]
+    p.box(label("providers", "create (validates key by listing models) · update · revoke · test · "
+                             "models<br><br>Owner/admin only. Keys go straight to Vault; responses never "
+                             "include a key or its Vault id."),
+          fx[0], 260, 195, 160, NODE, "fn")
+    p.box(label("agents-assist", "Drafts or revises an agent with one <i>propose_agent</i> tool call: "
+                                 "name, description, instructions, style, allowed website actions, "
+                                 "approval mode."),
+          fx[1], 260, 195, 160, NODE, "fn")
     f_know = p.box(label("knowledge", "create_source · new_version · ingest · cancel · delete_source · "
                                       "search (retrieval test)<br><br>Embedding pump: one leased chain per "
                                       "workspace (30 s lease, heartbeat, resumable)."),
-                   fx[2], 250, 195, 165, NODE, "fn")
+                   fx[2], 260, 195, 160, NODE, "fn")
     f_widget = p.box(label("widget", "Public protocol + planner<br>/api/public/v1/deployments/:public_id/…<br>"
                                      "sessions · tasks · poll · observe · guide · cancel · approvals · "
                                      "commands claim/result · handoff<br>Planner → validator → verifier"),
-                     fx[3], 250, 195, 165, ACCENT, "fn")
-    s_http = p.box(label("_shared/http.ts", "CORS, JWT auth, role checks (owner/admin/member), service-role "
-                                            "client, hashing"),
-                   fx[0], 430, 195, 105, NODE, "sh")
+                     fx[3], 260, 195, 160, ACCENT, "fn")
+    p.box(label("_shared/http.ts", "CORS, JWT auth, role checks (owner / admin / member), service-role "
+                                   "client, hashing"),
+          fx[0], 435, 195, 105, NODE, "sh")
     s_vault = p.box(label("_shared/vault.ts", "storeSecret · readSecret · updateSecret · deleteSecret via "
                                               "service-role-only vault_* RPCs"),
-                    fx[1], 430, 195, 105, NODE, "sh")
+                    fx[1], 435, 195, 105, NODE, "sh")
     s_know = p.box(label("_shared/knowledge.ts", "Extract PDF/DOCX/PPTX/MD/text · crawl (same origin, depth ≤3, "
                                                  "≤30 pages, robots.txt, no private IPs) · chunks ≤1,400 chars · "
                                                  "embed"),
-                   fx[2], 430, 195, 105, NODE, "sh")
+                   fx[2], 435, 195, 105, NODE, "sh")
     s_llm = p.box(label("_shared/llm.ts — model gateway", "OpenAI Responses / Anthropic Messages, one tool call; "
                                                          "writes usage_records; Ami credits reserve → settle"),
-                  fx[3], 430, 195, 105, ACCENT, "sh")
+                  fx[3], 435, 195, 105, ACCENT, "sh")
 
     db = p.box(label("Postgres + pgvector",
                      sub="supabase/migrations/0005–0013 · row-level security on every table"),
-               560, 570, 560, 560, GROUP, "db")
-    lx, rx, cw = 575, 845, 260
-    p.box(label("Workspaces", "organizations · organization_members (owner / admin / member) · audit_records"
-                              "<br>RPC create_organization (caller becomes owner)"),
-          lx, 615, cw, 92, NODE, "dom")
-    p.box(label("Model providers", "provider_connections: provider, funding_source (byok | platform), "
-                                   "key_hint, discovered_models; credential_secret_id hidden from browsers "
-                                   "by column grants"),
-          rx, 615, cw, 92, NODE, "dom")
-    p.box(label("Agents", "agents: instructions, style, permission_policy, execution_limits, model_routes "
-                          "(trigger rejects revoked or foreign connections)<br>agent_knowledge_bindings (≤5 bases)"),
-          lx, 717, cw, 112, NODE, "dom")
-    p.box(label("Knowledge", "knowledge_bases · knowledge_sources (active + published version) · "
-                             "knowledge_versions (immutable) · knowledge_chunks vector(384) + tsvector"
-                             "<br>RPCs set_source_publication, match_knowledge"),
-          rx, 717, cw, 112, NODE, "dom")
-    p.box(label("Website runtime", "deployments (public id, allowed origins) · deployment_secrets · "
-                                   "visitor_sessions · visitor_daily_usage · executions (+ guide_plan) · "
-                                   "execution_steps · execution_approvals · execution_events · "
-                                   "app_screens · app_controls (learned app map)"),
-          lx, 839, cw, 128, NODE, "dom")
-    p.box(label("Usage + Ami credits", "usage_records (tokens, cost per call) · usage_budgets "
-                                       "(CHECK spent + reserved ≤ granted) · credit_grants<br>"
-                                       "RPCs grant_ami_credits (service role), reserve_credits, settle_credits"),
-          rx, 839, cw, 128, NODE, "dom")
-    p.box(label("Isolation", "RLS helpers private.is_member / is_admin / is_owner. Composite (org_id, id) "
-                             "foreign keys block cross-workspace references. Prefixed ids: org_…, agt_…, kv_…"),
-          lx, 977, cw, 138, NODE, "dom")
-    p.box(label("private schema + service-role RPCs", "knowledge_pumps (per-workspace lease) · "
-                                                      "knowledge_pump_lease / release · vault_store / read / "
-                                                      "update / delete_secret (execute granted to service_role "
-                                                      "only)"),
-          rx, 977, cw, 138, NODE, "dom")
+               S + 20, 580, 540, 570, GROUP, "db")
+    lx, rx, cw = S + 35, S + 295, 250
+    doms = [
+        (lx, 625, 92, "Workspaces", "organizations · organization_members (owner / admin / member) · audit_records"
+                                    "<br>RPC create_organization (caller becomes owner)"),
+        (rx, 625, 92, "Model providers", "provider_connections: provider, funding_source (byok | platform), "
+                                         "key_hint, models; credential_secret_id hidden from browsers by "
+                                         "column grants"),
+        (lx, 727, 120, "Agents", "agents: instructions, style, permission_policy, execution_limits, model_routes "
+                                 "(trigger rejects revoked or foreign connections)<br>agent_knowledge_bindings "
+                                 "(≤5 bases)"),
+        (rx, 727, 120, "Knowledge", "knowledge_bases · knowledge_sources (active + published version) · "
+                                    "knowledge_versions (immutable) · knowledge_chunks vector(384) + tsvector"
+                                    "<br>RPCs set_source_publication, match_knowledge"),
+        (lx, 857, 135, "Website runtime", "deployments (public id, allowed origins) · deployment_secrets · "
+                                          "visitor_sessions · visitor_daily_usage · executions (+ guide_plan) · "
+                                          "execution_steps · execution_approvals · execution_events · "
+                                          "app_screens · app_controls (learned app map)"),
+        (rx, 857, 135, "Usage + Ami credits", "usage_records (tokens, cost per call) · usage_budgets "
+                                              "(CHECK spent + reserved ≤ granted) · credit_grants<br>"
+                                              "RPCs grant_ami_credits (service role), reserve_credits, "
+                                              "settle_credits"),
+        (lx, 1002, 135, "Isolation", "RLS helpers private.is_member / is_admin / is_owner. Composite "
+                                     "(org_id, id) foreign keys block cross-workspace references. Prefixed "
+                                     "ids: org_…, agt_…, kv_…"),
+        (rx, 1002, 135, "private schema + service-role RPCs", "knowledge_pumps (per-workspace lease) · "
+                                                              "knowledge_pump_lease / release · vault_store / "
+                                                              "read / update / delete_secret (execute granted "
+                                                              "to service_role only)"),
+    ]
+    for x, y, h, t, b in doms:
+        p.box(label(t, b), x, y, cw, h, NODE, "dom")
 
+    R = S + 600  # right column inside Supabase (x 1220–1480)
     vault = p.box(label("Supabase Vault", "BYOK provider keys + site secrets, encrypted at rest. Only "
                                           "service-role RPCs can read them."),
-                  1140, 570, 260, 90, NODE, "vault")
-    store = p.box(label("Storage — bucket knowledge (private)", "&lt;org&gt;/&lt;source&gt;/&lt;version&gt;/&lt;"
-                                                                "file&gt; · ≤25 MB · PDF, DOCX, PPTX, Markdown, "
-                                                                "text"),
-                  1140, 680, 260, 90, NODE, "store")
+                  R, 580, 260, 85, NODE, "vault")
+    store = p.box(label("Storage — bucket knowledge (private)", "&lt;org&gt;/&lt;source&gt;/&lt;version&gt;/"
+                                                                "&lt;file&gt; · ≤25 MB · PDF, DOCX, PPTX, "
+                                                                "Markdown, text"),
+                  R, 690, 260, 85, NODE, "store")
     emb = p.box(label("Built-in embeddings", "gte-small, 384 dimensions, runs inside Supabase; no key needed"),
-                1140, 790, 260, 70, NODE, "emb")
+                R, 800, 260, 70, NODE, "emb")
     secrets = p.box(label("Function secrets", "Built-in SUPABASE_URL / ANON_KEY / SERVICE_ROLE_KEY<br>"
                                               "MODEL_CATALOG — capabilities + prices<br>WIDGET_PEPPER — "
                                               "visitor key derivation<br>AMI_OPENAI_API_KEY / "
-                                              "AMI_ANTHROPIC_API_KEY — Ami credits"),
-                    1140, 880, 260, 110, NODE, "sec")
+                                              "AMI_ANTHROPIC_API_KEY — Ami credits<br>(llm.ts reads the Ami keys + catalog)"),
+                    R, 895, 260, 140, NODE, "sec")
 
-    # --- Column C: external + notes -------------------------------------------------------------
-    p.box(label("External services"), 1480, 90, 330, 400, CONTAINER, "ext")
+    # --- Column C: external + notes (x 1580–1910) -----------------------------------------------
+    C = 1580
+    p.box(label("External services"), C, 90, 330, 320, CONTAINER, "ext")
     openai = p.box(label("OpenAI — Responses API", "Business's key (BYOK) or Ami's key (Ami credits)"),
-                   1500, 140, 290, 62, NODE, "llm")
+                   C + 20, 140, 290, 62, NODE, "llm")
     anthropic = p.box(label("Anthropic — Messages API", "Business's key (BYOK) or Ami's key (Ami credits)"),
-                      1500, 222, 290, 62, NODE, "llm")
-    crawl = p.box(label("Business help sites", "Crawled into knowledge on request (same origin + path "
-                                               "prefix)"),
-                  1500, 304, 290, 62, NODE, "crawl")
-    vercel = p.box(label("Vercel", "Deploys the dashboard + ami.js from git push (vercel.json)"),
-                   1500, 386, 290, 62, NODE, "vercel")
+                      C + 20, 222, 290, 62, NODE, "llm")
+    crawl = p.box(label("Business help sites", "Crawled into knowledge on request (same origin + path prefix)"),
+                  C + 20, 304, 290, 62, NODE, "crawl")
 
     p.box(label("Widget safety rules",
-                "• Origin allowlist; session token stored as SHA-256 hash<br>"
+                "• Origin allowlist; session token stored as a SHA-256 hash<br>"
                 "• Rate limits: 10 sessions / 10 min, 20 tasks / session, 10 live tasks / workspace, "
                 "daily runs per visitor<br>"
-                "• Untrusted input: page, task, app map and passages are data, never instructions<br>"
+                "• Page, task, app map and passages are data, never instructions<br>"
                 "• Sensitive fields refused; risk = max(deterministic rules, model intent)<br>"
                 "• Approvals bound to an action digest, expire in 5 min<br>"
                 "• Claim re-checks approval, consent and the agent's policy digest<br>"
                 "• Results verified against a fresh observation; misses never repeated<br>"
                 "• Send / pay / delete / invite / cancel always handed back to the visitor<br>"
                 "• Citations only from published knowledge used this turn"),
-          1480, 520, 330, 290, GROUP, "rules")
+          C, 440, 330, 330, GROUP, "rules")
     p.box(label("Legend",
                 f"<font color='{BLUE}'><b>━━ blue</b></font> public widget plane (no Supabase session)<br>"
                 f"<font color='{MUTED}'><b>━━ gray</b></font> signed-in dashboard plane / server calls<br>"
                 f"<font color='{MUTED}'><b>╍╍ dashed</b></font> secret or credential access<br>"
                 f"<span style='background:{BLUE_TINT}'>&nbsp;tinted&nbsp;</span> boxes are the main entry points"),
-          1480, 830, 330, 110, GROUP, "legend")
+          C, 795, 330, 115, GROUP, "legend")
 
     # --- Edges ----------------------------------------------------------------------------------
-    p.edge(admin, dash, "manages workspace", extra="exitX=1;exitY=0.5;entryX=0;entryY=0.38;")
-    p.edge(api, auth, "sign up / sign in → JWT", extra="exitX=1;exitY=0.15;entryX=0;entryY=0.5;")
-    p.edge(api, fns, "functions.invoke + JWT<br>(role checked, then service role)",
-           extra="exitX=1;exitY=0.5;entryX=0;entryY=0.6;")
-    p.edge(api, db, "reads + simple writes as the user (RLS)", extra="exitX=1;exitY=0.85;entryX=0;entryY=0.12;")
-    p.edge(api, store, "upload knowledge files", extra="exitX=0.5;exitY=1;entryX=0.5;entryY=1;",
-           points=[(295, 530), (500, 530), (500, 1140), (1270, 1140)])
-    p.edge(visitor, widget, "asks, approves,<br>presses handed-back actions",
-           EDGE_BLUE, "exitX=1;exitY=0.5;entryX=0;entryY=0.3;")
-    p.edge(snippet, static, "loads script", EDGE_BLUE, "exitX=1;exitY=0.5;entryX=1;entryY=0.5;",
-           points=[(495, 793), (495, 575)])
-    p.edge(widget, f_widget, "public protocol over HTTPS<br>(origin allowlist + session token)", EDGE_BLUE,
-           "exitX=1;exitY=0.15;entryX=0.5;entryY=0;", points=[(520, 880), (520, 205), (1287, 205)])
-    p.edge(fns, db, "service role (after explicit checks)", extra="exitX=0.25;exitY=1;entryX=0.3;entryY=0;")
-    p.edge(s_vault, vault, "vault_* RPCs", EDGE_SECRET, "exitX=0.5;exitY=1;entryX=0;entryY=0.3;",
-           points=[(877, 555), (1130, 555), (1130, 597)])
-    p.edge(f_know, store, "read uploaded files", extra="exitX=0.85;exitY=1;entryX=0.25;entryY=0;",
-           points=[(1150, 420), (1150, 425), (1205, 425), (1205, 665)])
-    p.edge(s_know, emb, "embed passages + queries", extra="exitX=0.6;exitY=1;entryX=0;entryY=0.5;",
-           points=[(1102, 560), (1125, 560), (1125, 825)])
-    p.edge(s_know, crawl, "crawl", extra="exitX=0.5;exitY=0;entryX=0;entryY=0.5;",
-           points=[(1082, 422), (1170, 422), (1170, 240), (1460, 240), (1460, 335)])
-    p.edge(s_llm, openai, "one tool call", extra="exitX=1;exitY=0.3;entryX=0;entryY=0.5;",
-           points=[(1440, 461), (1440, 171)])
-    p.edge(s_llm, anthropic, "", extra="exitX=1;exitY=0.3;entryX=0;entryY=0.5;",
-           points=[(1440, 461), (1440, 253)])
-    p.edge(s_llm, secrets, "Ami keys, MODEL_CATALOG", EDGE_SECRET, "exitX=0.85;exitY=1;entryX=1;entryY=0.2;",
-           points=[(1356, 545), (1410, 545), (1410, 902)])
-    p.edge(vercel, static, "serves", extra="exitX=0;exitY=0.5;entryX=1;entryY=0.25;",
-           points=[(1460, 417), (1460, 60), (500, 60), (500, 557)])
+    p.edge(admin, dash, "manages", extra="exitX=1;exitY=0.5;entryX=0;entryY=0.38;")
+    p.edge(api, auth, "sign in<br>→ JWT", extra="exitX=1;exitY=0.2;entryX=0;entryY=0.5;",
+           points=[(560, 469), (560, 172)])
+    p.edge(api, fns, "functions.invoke<br>+ JWT", extra="exitX=1;exitY=0.5;entryX=0;entryY=0.5;",
+           points=[(575, 490), (575, 390)])
+    p.edge(api, db, "reads + writes<br>as the user (RLS)", extra="exitX=1;exitY=0.85;entryX=0;entryY=0.1;",
+           points=[(590, 514), (590, 637)])
+    p.edge(api, store, "upload knowledge files", extra="exitX=0.5;exitY=1;entryX=0;entryY=0.85;",
+           points=[(335, 535), (535, 535), (535, 1160), (1210, 1160), (1210, 762)], pos=-0.1)
+    p.edge(visitor, widget, "asks ·<br>approves", EDGE_BLUE, "exitX=1;exitY=0.5;entryX=0;entryY=0.25;")
+    p.edge(snippet, static, "loads<br>script", EDGE_BLUE, "exitX=1;exitY=0.5;entryX=1;entryY=0.5;",
+           points=[(545, 803), (545, 585)])
+    p.edge(widget, f_widget, "public widget protocol over HTTPS (origin allowlist + session token)", EDGE_BLUE,
+           "exitX=1;exitY=0.12;entryX=0.5;entryY=0;", points=[(605, 882), (605, 205), (1367, 205)], pos=0.45)
+    p.edge(fns, db, "service role (after explicit checks)", extra="exitX=0.2;exitY=1;entryX=0.3;entryY=0;")
+    p.edge(s_vault, vault, "vault_* RPCs", EDGE_SECRET, "exitX=0.7;exitY=1;entryX=0.5;entryY=0;",
+           points=[(996, 567), (1350, 567)])
+    p.edge(s_know, store, "read files", extra="exitX=0.85;exitY=1;entryX=0;entryY=0.5;",
+           points=[(1230 - 30, 560), (1200, 732)], pos=0.3)
+    p.edge(s_know, emb, "embed", extra="exitX=0.85;exitY=1;entryX=0;entryY=0.5;",
+           points=[(1200, 560), (1200, 835)], pos=0.5)
+    p.edge(f_know, crawl, "crawl help sites", extra="exitX=0.8;exitY=0;entryX=0;entryY=0.5;",
+           points=[(1221, 240), (1545, 240), (1545, 335)], pos=-0.2)
+    p.edge(s_llm, openai, "one tool call", extra="exitX=1;exitY=0.25;entryX=0;entryY=0.5;",
+           points=[(1545, 461), (1545, 171)], pos=0.6)
+    p.edge(s_llm, anthropic, "", extra="exitX=1;exitY=0.25;entryX=0;entryY=0.5;",
+           points=[(1545, 461), (1545, 253)])
+    p.edge(s_llm, secrets, "", EDGE_SECRET, "exitX=1;exitY=0.75;entryX=1;entryY=0.3;",
+           points=[(1500, 514), (1500, 932)])
     return p
 
 
@@ -337,7 +334,7 @@ def sequence() -> Page:
 
     def msg(a, b, y, text, blue=False, ret=False):
         st = (EDGE_BLUE if blue else EDGE) + "edgeStyle=none;" + ("dashed=1;" if ret else "")
-        st += "verticalAlign=bottom;labelBackgroundColor=none;" if True else ""
+        st += "verticalAlign=bottom;labelBackgroundColor=none;"
         p.line(X[a], y, X[b], y, text, st)
 
     def note(lane, y, w, h, text, x_off=0):
@@ -416,7 +413,7 @@ def data_model() -> Page:
     TABLE = NODE.replace("fontSize=11", "fontSize=10")
 
     def t(name, cols, x, y, w=230, h=None, accent=False):
-        h = h or 30 + 14 * len(cols)
+        h = h or 36 + 15 * len(cols)
         body = "<br>".join(cols)
         html = (f"<b style='font-size:12px'>{name}</b><hr style='border:none;border-top:1px solid {LINE_SOFT};"
                 f"margin:3px 0'>{body}")
@@ -489,8 +486,8 @@ def data_model() -> Page:
     p.edge(rec, prov, "connection_id", extra="exitX=0.3;exitY=1;entryX=0.5;entryY=1;",
            points=[(1241, 310), (775, 310)])
     p.edge(agent, org, "", extra="exitX=0.5;exitY=0;entryX=0.5;entryY=1;")
-    p.edge(agent, prov, "model_routes (trigger-checked)", extra="exitX=1;exitY=0.85;entryX=0.3;entryY=1;",
-           points=[(600, 487), (729, 487)])
+    p.edge(agent, prov, "model_routes (trigger-checked)", extra="exitX=0.9;exitY=0;entryX=0.3;entryY=1;",
+           points=[(537, 335), (729, 335)])
     p.edge(bind, agent, "", extra="exitX=1;exitY=0.5;entryX=0;entryY=0.3;")
     p.edge(bind, kb, "", extra="exitX=0.5;exitY=1;entryX=0.5;entryY=0;")
     p.edge(src, kb, "", extra="exitX=0.5;exitY=0;entryX=0.5;entryY=1;")
@@ -498,7 +495,8 @@ def data_model() -> Page:
     p.edge(src, ver, "active / published", extra="exitX=1;exitY=0.7;entryX=0.85;entryY=0;",
            points=[(321, 728)])
     p.edge(chunk, ver, "", extra="exitX=0;exitY=0.5;entryX=1;entryY=0.5;")
-    p.edge(dep, agent, "agent_id", extra="exitX=0;exitY=0.5;entryX=1;entryY=0.4;", points=[(620, 470), (620, 449)])
+    p.edge(dep, agent, "agent_id", extra="exitX=0;exitY=0.92;entryX=1;entryY=0.5;",
+           points=[(620, 506), (620, 445)])
     p.edge(dsec, dep, "", extra="exitX=1;exitY=0.5;entryX=0;entryY=0.2;")
     p.edge(sess, dep, "", extra="exitX=0.5;exitY=0;entryX=0.5;entryY=1;")
     p.edge(daily, dep, "", extra="exitX=1;exitY=0.3;entryX=0;entryY=0.8;")
