@@ -71,6 +71,10 @@ such as expanded or selected) and from guide_progress.steps_done; never ask the 
 something the observation already shows as done. The reverse holds too: a step marked "not
 confirmed", or one the observation contradicts (the visitor may have undone or deleted it), is not
 done; plan it again and never tell the visitor it is already there.
+Keep what the visitor already built: never remove or move existing blocks or items unless the
+request needs it (an empty block such as forever is harmless; leave it). When something must be
+removed, drag it from where it sits (near "coding area") onto the toolbox or bin, without opening
+a toolbox category first: an open category covers the workspace and shows its own copy.
 One action per step: never fold a second action into a step's "say" ("drag X, then choose Y"),
 because the step counts as done after its own action. Changing a value on a block (an icon, a
 number, a dropdown) is its own steps after the drag: a click on that block's value field (named
