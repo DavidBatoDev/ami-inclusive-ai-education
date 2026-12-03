@@ -138,6 +138,8 @@ ${SYSTEM_TAIL}`;
 
 const TERMINAL = new Set(["succeeded", "failed", "cancelled", "needs_assistance", "declined", "handed_back"]);
 const SESSION_MINUTES = 30;
+/** A non-finished task idle longer than this no longer counts toward the busy limit. */
+const LIVE_MINUTES = 15;
 
 // ---- risk tiers (risk.py) ------------------------------------------------------------------------
 type Risk = "safe" | "consequential" | "critical";
@@ -373,14 +375,19 @@ async function createTask(dep: Record<string, any>, session: Record<string, any>
   const [existing, { count: perSession }, { count: live }, { data: usage }] = await Promise.all([
     db.from("executions").select("id").eq("session_id", session.id).eq("idempotency_key", key).maybeSingle(),
     db.from("executions").select("id", { count: "exact", head: true }).eq("session_id", session.id),
+    // Busy means tasks running now: a guided task the visitor walked away from stays open, so only
+    // ones active in the last LIVE_MINUTES count.
     db.from("executions").select("id", { count: "exact", head: true })
-      .eq("org_id", dep.org_id).not("status", "in", `(${[...TERMINAL].join(",")})`),
+      .eq("org_id", dep.org_id).not("status", "in", `(${[...TERMINAL].join(",")})`)
+      .gt("updated_at", new Date(Date.now() - LIVE_MINUTES * 60_000).toISOString()),
     db.from("visitor_daily_usage").select("runs").eq("deployment_id", dep.id).eq("visitor_key", session.visitor_key).eq("day", day).maybeSingle(),
   ]);
   if (existing.data) return view(existing.data.id);
   if ((perSession ?? 0) >= 20) throw new HttpError(429, "This conversation is full. Start a new one.");
   if ((live ?? 0) >= 10) throw new HttpError(429, "The assistant is busy. Try again shortly.");
   if ((usage?.runs ?? 0) >= dep.daily_user_run_limit) throw new HttpError(429, "You've reached today's limit for this assistant.");
+  // A new question moves the visitor on: their earlier guided task in this conversation is closed.
+  await db.from("executions").update({ status: "cancelled" }).eq("session_id", session.id).in("status", ["guiding", "planning"]);
   await db.from("visitor_daily_usage").upsert({ deployment_id: dep.id, visitor_key: session.visitor_key, day, org_id: dep.org_id, runs: (usage?.runs ?? 0) + 1 });
 
   const { data: exe, error } = await db.from("executions").insert({
