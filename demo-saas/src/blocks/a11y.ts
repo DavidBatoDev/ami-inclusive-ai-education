@@ -99,10 +99,42 @@ function setAttr(el: Element, name: string, value: string): void {
   if (el.getAttribute(name) !== value) el.setAttribute(name, value);
 }
 
+/**
+ * A field the visitor opens or edits gets its own name, so it can be pointed at instead of its whole
+ * block: "Heart picture" (icon), "LED picture", "North arrow", "A dropdown". Plain labels stay unnamed.
+ */
+function fieldLabel(field: Blockly.Field): string {
+  if (field instanceof FieldLeds) return "LED picture";
+  if (field instanceof FieldIcon) return `${pictureValue(field) || "icon"} picture`;
+  if (field instanceof FieldArrow) return `${pictureValue(field) || "direction"} arrow`;
+  if (field instanceof Blockly.FieldDropdown) {
+    const text = field.getText().replace(/ /g, " ").trim();
+    return text ? `${text} dropdown` : "";
+  }
+  return "";
+}
+
+function labelFields(block: Blockly.Block): void {
+  for (const input of block.inputList) {
+    if (!input.isVisible()) continue;
+    for (const field of input.fieldRow) {
+      const root = field.isVisible() ? field.getSvgRoot() : null;
+      const label = root ? fieldLabel(field) : "";
+      if (!root || !label) continue;
+      setAttr(root, "role", "button");
+      setAttr(root, "aria-haspopup", "true");
+      setAttr(root, "aria-label", label);
+    }
+  }
+}
+
 function labelWorkspace(workspace: Blockly.WorkspaceSvg, topOnly: boolean): void {
   const blocks = topOnly ? workspace.getTopBlocks(false) : workspace.getAllBlocks(false);
   for (const block of blocks) {
-    if (block.isShadow() || block.isDisposed()) continue;
+    if (block.isDisposed()) continue;
+    // Editable pickers live on blocks and their shadows (a dropdown input), on the workspace only.
+    if (!topOnly) labelFields(block);
+    if (block.isShadow()) continue;
     const root = block.getSvgRoot();
     if (!root) continue;
     setAttr(root, "role", "button");

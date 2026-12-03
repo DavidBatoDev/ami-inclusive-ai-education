@@ -10,6 +10,18 @@ Ami is a multi-tenant web platform that adds an AI helper to a business's own we
 
 Ami runs on **Supabase**: Postgres with row-level security, Auth, Storage, Vault and Edge Functions.
 
+## Links
+
+| What | Link |
+|---|---|
+| Ami dashboard (live) | [ami-blue-phi.vercel.app](https://ami-blue-phi.vercel.app) · [Sign up](https://ami-blue-phi.vercel.app/sign-up) · [Sign in](https://ami-blue-phi.vercel.app/sign-in) |
+| Demo SaaS with Ami installed (Codebit for micro:bit) | [microbit-ami.vercel.app](https://microbit-ami.vercel.app) |
+| Widget script | `https://ami-blue-phi.vercel.app/widget/ami.js` |
+| Widget API (Supabase Edge Function) | `https://ohyjmfttqwqnmdzmrtvc.supabase.co/functions/v1/widget` |
+| Architecture diagrams | [Architecture](#architecture) · [draw.io source](docs/architecture/ami-architecture.drawio) · [docs/architecture.md](docs/architecture.md) |
+| Product and design | [PRODUCT.md](PRODUCT.md) · [DESIGN.md](DESIGN.md) · [Design system](docs/ami-design-system.md) |
+| Onboarding | [docs/onboarding](docs/onboarding/README.md) |
+
 ## How it works
 
 1. **Sign up and create a workspace.** Email + password (Supabase Auth), a six-slide welcome tour, then name the workspace. Workspaces have owners, admins and members (members are read-only).
