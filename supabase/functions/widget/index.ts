@@ -70,7 +70,10 @@ expanded, or its items are listed). Before planning, read the current state from
 such as expanded or selected) and from guide_progress.steps_done; never ask the visitor to redo
 something the observation already shows as done. The reverse holds too: a step marked "not
 confirmed", or one the observation contradicts (the visitor may have undone or deleted it), is not
-done; plan it again and never tell the visitor it is already there.
+done unless the observation shows its result; then plan it again and never tell the visitor it is
+already there. In a block editor, observation.text nests each block under the block it follows or
+sits in (a chain inside forever indents one level per block), and a block listed there with its
+values is on the workspace: an item listed where a step meant it to go means that step is done.
 Keep what the visitor already built: never remove or move existing blocks or items unless the
 request needs it (an empty block such as forever is harmless; leave it). When something must be
 removed, drag it from where it sits (near "coding area") onto the toolbox or bin, without opening

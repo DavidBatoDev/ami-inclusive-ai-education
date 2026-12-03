@@ -25,6 +25,10 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 /** Open menus and dropdown lists the bubble must not cover; looked up this often, not every frame. */
 const POPUP_SELECTOR = "[role=listbox], [role=menu]";
 const POPUP_CHECK_MS = 150;
+/** A destination this big (a workspace, a canvas) may sit partly under another panel. */
+const OPEN_MIN_PX = 200;
+/** Step of the scan for the destination's uncovered part. */
+const OPEN_STEP_PX = 16;
 
 const overlaps = (a: Omit<Rect, "width" | "height">, b: Omit<Rect, "width" | "height">) =>
   a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
@@ -53,10 +57,11 @@ interface Point {
 }
 
 /** Where a dropped item should land: inside the destination, near its top-left (a C-block's mouth). */
-const aimAt = (box: Rect): Point => ({
-  x: box.left + Math.min(box.width * 0.3, 48),
-  y: box.top + Math.min(box.height * 0.55, 44),
-});
+const aimAt = (box: Rect): Point =>
+  box.width >= OPEN_MIN_PX && box.height >= OPEN_MIN_PX
+    ? // An open area (a workspace): somewhere clear inside it, not its very corner.
+      { x: box.left + Math.min(box.width * 0.25, 160), y: box.top + Math.min(box.height * 0.25, 120) }
+    : { x: box.left + Math.min(box.width * 0.3, 48), y: box.top + Math.min(box.height * 0.55, 44) };
 
 /** The point on a box's edge facing another point, so the path starts beside the item, not over it. */
 function edgeToward(box: Rect, to: Point): Point {
@@ -116,6 +121,8 @@ export class Pointer implements PointerView {
   private readonly isOwn: (node: Node) => boolean;
   private target: Mark | null = null;
   private drop: Mark | null = null;
+  /** The drop destination's uncovered part, refreshed now and then (see openPart). */
+  private open: { element: Element; at: number; box: Rect; part: Rect } | null = null;
   private label = "";
   /** The text the bubble shows now: the instruction, or a scroll hint. */
   private shown = "";
@@ -442,6 +449,48 @@ export class Pointer implements PointerView {
       .filter((box) => box.width > 0 && box.height > 0);
     return this.popups;
   }
+  /**
+   * The part of a big destination the visitor can really drop on. A workspace's box also runs under
+   * the block panel opened over its left side, and an item let go there is deleted, not placed: the
+   * ring and the arrow skip the covered strip along the left and top edges.
+   */
+  private openPart(element: Element, box: Rect): Rect {
+    if (box.width < OPEN_MIN_PX || box.height < OPEN_MIN_PX) return box;
+    const now = performance.now();
+    const cached = this.open;
+    if (
+      cached?.element === element &&
+      now - cached.at < POPUP_CHECK_MS &&
+      cached.box.left === box.left &&
+      cached.box.top === box.top &&
+      cached.box.width === box.width &&
+      cached.box.height === box.height
+    )
+      return cached.part;
+    const right = Math.min(box.right, innerWidth);
+    const bottom = Math.min(box.bottom, innerHeight);
+    const top = Math.max(box.top, 0);
+    const reachable = (x: number, y: number) => {
+      for (const hit of document.elementsFromPoint(x, y)) {
+        if (this.isOwn(hit)) continue;
+        return hit === element || element.contains(hit);
+      }
+      return false;
+    };
+    let left = Math.max(box.left, 0);
+    const row = top + (bottom - top) * 0.4;
+    while (left < right - OPEN_MIN_PX / 2 && !reachable(left + 2, row)) left += OPEN_STEP_PX;
+    let open = top;
+    const column = left + Math.min((right - left) / 2, 120);
+    while (open < bottom - OPEN_MIN_PX / 2 && !reachable(column, open + 2)) open += OPEN_STEP_PX;
+    // Nothing uncovered found (or the scan ran out): keep the whole box.
+    const part =
+      reachable(left + 2, row) && reachable(column, open + 2)
+        ? { left, top: open, right, bottom, width: right - left, height: bottom - open }
+        : box;
+    this.open = { element, at: now, box: { ...box }, part };
+    return part;
+  }
   /** The dashed path from the item to its destination, with an arrowhead and a gliding ghost. */
   private drawPath(from: Rect | null, to: Rect | null) {
     if (!from || !to) {
@@ -477,9 +526,10 @@ export class Pointer implements PointerView {
   private drawMarks(): { anchor: Rect | null; lost: boolean } {
     const target = this.target!;
     const box = liveRect(target.element);
-    const dropBox = liveRect(this.drop?.element ?? null);
+    const dropRect = liveRect(this.drop?.element ?? null);
+    const dropBox = dropRect && this.drop ? this.openPart(this.drop.element, dropRect) : dropRect;
     const clip = box ? this.clipOf(target, box) : null;
-    const dropClip = dropBox && this.drop ? this.clipOf(this.drop, dropBox) : null;
+    const dropClip = dropRect && this.drop ? this.clipOf(this.drop, dropRect) : null;
     const ringBox = clip?.band ?? box;
     const dropRingBox = dropClip?.band ?? dropBox;
     frame(this.ring, ringBox, RING_PADDING);

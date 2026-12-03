@@ -120,6 +120,9 @@ export function inClosedPanel(element: Element, box: Rect): boolean {
     if (contains(panel, box) || !clipsChildren(parent)) continue;
     const apart = !intersection(panel, box);
     if (apart && (panel.width < box.width || panel.height < box.height)) return true;
+    // Far narrower (or shorter) than its own item: collapsed to a strip, not a scrolling panel,
+    // which is always at least as wide as what it scrolls. Scrolling can't reveal anything there.
+    if (panel.width < box.width / 2 || panel.height < box.height / 2) return true;
   }
   return false;
 }

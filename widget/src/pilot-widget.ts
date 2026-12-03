@@ -173,7 +173,6 @@ export class PilotWidget {
   private signature = "";
   private point: PilotCommand | null = null;
   private readonly pointer: Pointer;
-  private durable = true;
   private dispatching = false;
   private leaving = false;
   private handoff: PilotCommand | null = null;
@@ -202,13 +201,11 @@ export class PilotWidget {
   private submitHeard = false;
   private readonly menuButton = el("button", "icon-button");
   private readonly menu = el("div", "menu");
-  private readonly modeItem = el("button", "menu-item");
   private readonly alert = el("p", "line error");
   private readonly cancel = el("button", "stop", "Stop");
   /** The visitor's current request, shown as the status pill's task line. */
   private task = "";
   /** Mode preselected on the consent card (the menu's mode switch sets it). */
-  private preferredMode: "guide" | "act" = "guide";
   private walk: GuideWalk | null = null;
   /** The drag step being watched for its drop. */
   private drag: DragWatch | null = null;
@@ -275,7 +272,7 @@ export class PilotWidget {
     });
     this.build(host);
     this.visibility();
-    this.renderConsent();
+    this.renderIdle();
     if (this.pending) this.input.value = this.pending.message;
     if (this.session && this.executionId) void this.resume();
     this.watchRoutes();
@@ -435,12 +432,6 @@ export class PilotWidget {
     this.menu.id = "ami-pilot-menu";
     this.menu.setAttribute("role", "menu");
     this.menu.hidden = true;
-    this.modeItem.type = "button";
-    this.modeItem.setAttribute("role", "menuitem");
-    this.modeItem.addEventListener("click", () => {
-      this.toggleMenu(false);
-      this.switchMode();
-    });
     const newItem = this.button("New session", "menu-item", () => {
       this.toggleMenu(false);
       void this.newSession();
@@ -451,7 +442,7 @@ export class PilotWidget {
     });
     newItem.setAttribute("role", "menuitem");
     closeItem.setAttribute("role", "menuitem");
-    this.menu.append(newItem, this.modeItem, closeItem);
+    this.menu.append(newItem, closeItem);
     const mark = el("span", "bar-mark");
     mark.append(amiSvg("idle", 26));
     const menuWrap = el("div", "menu-wrap");
@@ -592,7 +583,6 @@ export class PilotWidget {
       this.visibility();
       this.save();
     }
-    // Before consent there is nothing to send to: opening the panel shows the consent card.
     if (this.composer.hidden || this.send.disabled || this.busy) return;
     const recognition = new this.Speech();
     recognition.continuous = true;
@@ -682,17 +672,7 @@ export class PilotWidget {
     this.menu.hidden = !show;
     this.menuButton.setAttribute("aria-expanded", String(show));
     if (!show) return;
-    const mode = this.session?.mode ?? this.preferredMode;
-    this.modeItem.textContent = mode === "guide" ? "Switch to Do it for me" : "Switch to Guide me";
-    this.modeItem.disabled = mode === "guide" && !this.durable;
     this.menu.querySelector<HTMLElement>(".menu-item")?.focus();
-  }
-  /** Mode is fixed per session, so switching re-runs the consent flow with the other mode chosen. */
-  private switchMode() {
-    const current = this.session?.mode ?? this.preferredMode;
-    this.preferredMode = current === "guide" ? "act" : "guide";
-    if (this.session) void this.newSession();
-    else this.renderConsent();
   }
   /** Shows the pill while there is something to report; the dot pulses while a task runs. */
   private updatePill() {
@@ -857,8 +837,8 @@ export class PilotWidget {
       this.setError("");
       this.cancel.hidden = true;
       this.send.disabled = false;
-      this.renderConsent();
-      this.status.textContent = "Choose a mode and consent to start a new session.";
+      this.renderIdle();
+      this.input.focus();
     } catch (failure) {
       this.setError(this.failure(failure));
     } finally {
@@ -882,106 +862,49 @@ export class PilotWidget {
       this.point = null;
       this.pending = undefined;
       this.cancel.hidden = true;
-      this.renderConsent();
-      return `${failure.message} Start a new session to continue. Check any previous uncertain outcome before requesting an action again.`;
+      this.renderIdle();
+      return `${failure.message} Send your request again to start a new session.`;
     }
     return errorText(failure);
   }
-  private renderConsent() {
+  /** The idle panel: the chat is always ready; a fresh chat shows a short intro and disclosure. */
+  private renderIdle() {
     this.status.dataset.state = "";
     this.controls.replaceChildren();
-    this.composer.hidden = !this.session;
-    if (this.session) {
-      this.status.textContent = `${this.session.mode === "guide" ? "Guide mode" : "Do it for me · you approve changes; final steps stay yours"} · session expires ${new Date(this.session.expires_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
-      return;
-    }
-    this.status.textContent = "";
-    const card = el("div", "card consent");
-    card.setAttribute("role", "group");
-    card.setAttribute("aria-labelledby", "ami-consent-title");
-    const head = el("div", "card-head");
+    this.composer.hidden = false;
+    this.status.textContent = this.session
+      ? `Session expires ${new Date(this.session.expires_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+      : "";
+    if (this.log.childElementCount) return;
+    const intro = el("div", "card intro");
     const mark = el("span", "card-mark");
     mark.append(amiSvg("wave", 34));
-    const title = el("p", "card-title", "Hi, I’m Ami");
-    title.id = "ami-consent-title";
-    const dismiss = this.button("", "icon-button", () => this.close());
-    dismiss.setAttribute("aria-label", "Close assistant");
-    dismiss.innerHTML =
-      '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
-    head.append(mark, title, dismiss);
-    card.append(
-      head,
+    const text = el("div", "intro-text");
+    text.append(
+      el("p", "card-title", "Hi, I’m Ami"),
+      el("p", "small", "Ask me how to do something here and I’ll point at each step."),
       el(
         "p",
-        "small",
-        "I answer from this business’s published knowledge and a redacted view of this page. I can’t see other tabs or your passwords, and I can be wrong, so check the sources.",
+        "small muted",
+        "I read this page (passwords and other tabs stay private) and this business’s published help. I can be wrong.",
       ),
     );
-    const modes = el("fieldset", "modes");
-    modes.append(el("legend", "", "How should I help?"));
-    let selected: "guide" | "act" = this.preferredMode === "act" && this.durable ? "act" : "guide";
-    for (const [value, label, hint] of [
-      ["guide", "Guide me", "I point at each step and you do it."],
-      ["act", "Do it for me", "I do the steps; you approve changes."],
-    ] as const) {
-      const option = el("label", "mode");
-      const radio = el("input");
-      radio.type = "radio";
-      radio.name = "ami-mode";
-      radio.value = value;
-      radio.checked = value === selected;
-      if (value === "act" && !this.durable) radio.disabled = true;
-      radio.addEventListener("change", () => {
-        if (radio.checked) selected = value;
-      });
-      const text = el("span", "mode-text");
-      text.append(el("strong", "", label), el("span", "", hint));
-      option.append(radio, text);
-      modes.append(option);
-    }
-    const label = el("label", "agree");
-    const consent = el("input");
-    consent.type = "checkbox";
-    label.append(
-      consent,
-      el(
-        "span",
-        "",
-        "I agree to share the pages I visit in this app with this business’s configured AI provider. In Do it for me mode I review changes before they are saved and press anything irreversible myself.",
-      ),
-    );
-    const start = this.button("Start", "primary", () => void this.start(selected, consent.checked));
-    start.disabled = true;
-    consent.addEventListener("change", () => {
-      start.disabled = !consent.checked;
-    });
-    card.append(modes, label, start);
-    this.controls.append(card);
+    intro.append(mark, text);
+    this.controls.append(intro);
   }
-  private async start(mode: "guide" | "act", consent: boolean) {
-    if (this.busy || !consent) return;
-    this.busy = true;
-    this.setError("");
+  /** Guide mode needs no opt-in: a session starts with the visitor's first request. */
+  private async ensureSession(): Promise<boolean> {
+    if (this.session) return true;
     try {
-      this.session = await this.api.start(mode, consent, this.identity);
+      this.session = await this.api.start("guide", false, this.identity);
       this.execution = null;
       this.executionId = null;
       this.consumed = [];
-      this.pending = undefined;
-      const saved = this.save();
-      if (mode === "act" && !saved) {
-        this.durable = false;
-        this.session = null;
-        this.setError(
-          "Browser session storage is unavailable. Select Guide me and consent again to receive guidance; action mode requires durable duplicate protection.",
-        );
-      }
-      this.renderConsent();
-      if (this.session) this.input.focus();
+      this.save();
+      return true;
     } catch (failure) {
       this.setError(this.failure(failure));
-    } finally {
-      this.busy = false;
+      return false;
     }
   }
   /** The turn the current execution renders into; earlier turns collapse into history. */
@@ -994,12 +917,7 @@ export class PilotWidget {
   }
   private async submit() {
     const stuck = this.stalledExecution();
-    if (
-      this.busy ||
-      !this.session ||
-      (this.execution && !TERMINAL.has(this.execution.status) && !stuck)
-    )
-      return;
+    if (this.busy || (this.execution && !TERMINAL.has(this.execution.status) && !stuck)) return;
     const message = this.input.value.trim();
     if (!message) return;
     if (this.pending && this.pending.message !== message) {
@@ -1009,6 +927,11 @@ export class PilotWidget {
     this.busy = true;
     this.send.disabled = true;
     this.setError("");
+    if (!(await this.ensureSession()) || !this.session) {
+      this.busy = false;
+      this.send.disabled = false;
+      return;
+    }
     // A guide whose next step couldn't be planned gives way to the new request.
     if (stuck) await this.abandon(stuck);
     this.status.textContent = "Submitting your request…";
@@ -1653,8 +1576,16 @@ export class PilotWidget {
     const mine = this.placed && this.placed.task === this.walk?.executionId ? this.placed.element : null;
     const placed = mine?.isConnected ? mine : null;
     const prefer = placed ? (candidate: Element) => placed.contains(candidate) : undefined;
-    const element = this.surface.findGuideTarget(step, { prefer });
-    if (!element || actionOf(step) !== "drag" || !step.drop) return element;
+    const found = this.surface.findGuideTarget(step, { prefer });
+    if (!found || actionOf(step) !== "drag" || !step.drop) return found;
+    // "Drag a second show icon into forever": the copy already in a forever is the first one, not
+    // the item to drag. Pick a fresh copy (from the palette), or the found one when there is none.
+    const destinations = this.surface.namedLike(step.drop.label);
+    const settled = (candidate: Element) =>
+      destinations.some((place) => place !== candidate && place.contains(candidate));
+    const element = settled(found)
+      ? (this.surface.findGuideTarget(step, { prefer, exclude: settled }) ?? found)
+      : found;
     const drop = this.surface.findDropTarget(step.drop, element);
     if (!drop || !(drop.contains(element) || element.contains(drop))) return element;
     return this.surface.findGuideTarget(step, {

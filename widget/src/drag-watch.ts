@@ -103,8 +103,19 @@ export class DragWatch {
     if (drop && !this.baseline.has(drop)) this.baseline.set(drop, this.count(drop));
   }
 
+  /**
+   * Copies at the destination: inside it, or holding it. An editor nests a block under the one
+   * placed just before it, so "drop it before X" leaves the new copy around X, not inside it.
+   */
+  private atDestination(drop: Element): Element[] {
+    const around = this.hooks
+      .matching(document)
+      .filter((element) => element !== drop && element.contains(drop));
+    return [...this.hooks.matching(drop), ...around];
+  }
+
   private count(drop: Element): number {
-    return this.hooks.matching(drop).length;
+    return this.atDestination(drop).length;
   }
 
   /** The destination holds more items than before the drag. Items taken out lower the bar. */
@@ -179,7 +190,7 @@ export class DragWatch {
   private finish() {
     const drop = this.destination();
     const placed =
-      (drop && this.hooks.matching(drop).find((element) => !this.before.has(element))) ??
+      (drop && this.atDestination(drop).find((element) => !this.before.has(element))) ??
       (drop?.contains(this.source) ? this.source : null);
     this.stop();
     this.hooks.onDone(placed);
