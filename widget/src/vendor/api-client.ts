@@ -141,11 +141,12 @@ export function createPilotClient(options: Options & { publicId: string; token?:
      * Guide-mode progress: step_done is a cheap write; replan asks the model once for a new plan,
      * either because a target is missing ("not_found") or the chunk is done ("continue").
      */
-    guideStepDone: (session: string, id: string, index: number, version: number) =>
+    guideStepDone: (session: string, id: string, index: number, version: number, skipped = false) =>
       request(`${execution(session, id)}/guide`, z.object({ ok: z.boolean() }), "POST", {
         event: "step_done",
         index,
         version,
+        ...(skipped ? { skipped: true } : {}),
       }),
     guideFinished: (session: string, id: string) =>
       request(`${execution(session, id)}/guide`, pilotExecutionSchema, "POST", { event: "finished" }),

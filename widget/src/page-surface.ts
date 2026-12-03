@@ -16,6 +16,7 @@ import {
   labelWords,
   sameLabel,
 } from "./label-match";
+import { inClosedPanel } from "./visibility";
 
 /** The browser toolset's documented ceiling for one read. */
 const MAX_READ_CHARS = 50_000;
@@ -559,9 +560,19 @@ export class PageSurface implements Surface {
 
   private isVisible(element: Element): boolean {
     if (element.closest("[hidden]")) return false;
-    if (element.checkVisibility) return element.checkVisibility({ visibilityProperty: true });
-    const style = this.window.getComputedStyle(element);
-    return style.display !== "none" && style.visibility !== "hidden";
+    const shown = element.checkVisibility
+      ? element.checkVisibility({ visibilityProperty: true })
+      : (() => {
+          const style = this.window.getComputedStyle(element);
+          return style.display !== "none" && style.visibility !== "hidden";
+        })();
+    if (!shown) return false;
+    // Drawn items (SVG: code blocks in a flyout) can sit in a panel that closed without hiding them.
+    if (element instanceof SVGElement) {
+      const box = element.getBoundingClientRect();
+      if (box.width > 0 && box.height > 0 && inClosedPanel(element, box)) return false;
+    }
+    return true;
   }
 
   private resolveTarget(target: Target | undefined): Element {

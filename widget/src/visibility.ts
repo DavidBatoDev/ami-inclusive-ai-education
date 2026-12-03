@@ -109,6 +109,22 @@ function clipsChildren(element: Element): boolean {
 }
 
 /**
+ * In a panel that is closed rather than scrolled: a clipping ancestor smaller than the item that
+ * doesn't overlap it at all (a toolbox flyout collapsed to a strip, an accordion at zero height).
+ * Such an item can't be scrolled into view; it is hidden until the panel opens.
+ */
+export function inClosedPanel(element: Element, box: Rect): boolean {
+  for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+    if (parent === document.body || parent === document.documentElement) return false;
+    const panel = parent.getBoundingClientRect();
+    if (contains(panel, box) || !clipsChildren(parent)) continue;
+    const apart = !intersection(panel, box);
+    if (apart && (panel.width < box.width || panel.height < box.height)) return true;
+  }
+  return false;
+}
+
+/**
  * The scrolling panel hiding a target that can't be reached on screen: the nearest clipping
  * ancestor whose rect doesn't contain the target's but is on screen. Null when nothing clips it
  * (it is merely covered by something, or off the page, and is ringed as usual).

@@ -108,7 +108,7 @@ export class DragWatch {
   }
 
   /** The destination holds more items than before the drag. Items taken out lower the bar. */
-  private landed(): boolean {
+  landed(): boolean {
     const drop = this.destination();
     if (!drop) return false;
     const count = this.count(drop);

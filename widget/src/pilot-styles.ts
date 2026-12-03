@@ -95,6 +95,9 @@ p { margin:0; }
 .say code,.line code,.small code,.why code { font:.9em/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:1px 5px;border-radius:6px;background:var(--well); }
 .guide-footer { display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap; }
 .guide-footer .secondary { min-height:34px;padding:0 16px; }
+.guide-nav { display:flex;gap:8px;margin-left:auto; }
+.guide-nav button { min-height:34px;padding:0 16px; }
+.guide-nav button:disabled { opacity:.45;cursor:default; }
 .pilot-actions { display:flex;gap:8px;margin-top:6px; }
 .pilot-values { margin:0;padding:8px 12px;border-radius:10px;background:var(--well);font-size:13px; }
 .pilot-values dt { color:var(--muted);font-size:11px;font-weight:600; }

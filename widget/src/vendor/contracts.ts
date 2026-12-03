@@ -123,7 +123,7 @@ export const guidePlanSchema = z.object({
   recap: z.string().optional().catch(undefined),
 });
 /** Why the widget asks for a new guide plan: a target is missing, or the chunk is done. */
-export type GuideReplanReason = "not_found" | "continue";
+export type GuideReplanReason = "not_found" | "continue" | "check";
 export const pilotExecutionSchema = z.object({
   id,
   status: z.enum([

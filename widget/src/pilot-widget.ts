@@ -51,6 +51,10 @@ interface GuideWalk {
   note: { index: number; text: string } | null;
   /** After re-opening an earlier panel, the step to go back to (the steps between are done). */
   resume: number | null;
+  /** An earlier step the visitor is looking at again with Back/Next: shown as is, never skipped. */
+  reviewing: number | null;
+  /** The furthest step reached in this part, so a step behind it reads as looking back. */
+  furthest: number;
   /** The last step_done report; the next chunk is requested after it lands. */
   reported: Promise<unknown>;
 }
@@ -1565,6 +1569,8 @@ export class PilotWidget {
       attempt: 0,
       backtracks: new Map(),
       resume: null,
+      reviewing: null,
+      furthest: 0,
       note: null,
       reported: Promise.resolve(),
     };
@@ -1597,7 +1603,8 @@ export class PilotWidget {
     // ring must not stay on the previous step's target.
     // A drag from a panel the plan opened (a toolbox flyout) that has closed again: reopen it, rather
     // than pointing at a copy of the item already placed elsewhere on the page.
-    if (action === "drag" && this.closedReveal(walk, true) !== null) return this.targetMissing(walk, step);
+    const reviewing = walk.reviewing === walk.index;
+    if (!reviewing && action === "drag" && this.closedReveal(walk, true) !== null) return this.targetMissing(walk, step);
     let element = this.locate(step);
     if (!element) {
       this.surface.clearPoint();
@@ -1608,10 +1615,10 @@ export class PilotWidget {
     if (!live()) return;
     if (!element) return this.targetMissing(walk, step);
     const fills = action !== "drag" && action !== "observe";
-    if (fills && step.value && this.surface.hasValue(element, step.value)) return this.advanceGuide();
+    if (!reviewing && fills && step.value && this.surface.hasValue(element, step.value)) return this.advanceGuide();
     // A reveal click on something already open (its category selected, its menu expanded) would
     // close it again: when more steps follow, count it as done.
-    if (action === "click" && this.alreadyOpen(walk, element)) return this.advanceGuide();
+    if (!reviewing && action === "click" && this.alreadyOpen(walk, element)) return this.advanceGuide();
     walk.pointed = walk.index;
     if (action === "drag") return this.pointDrag(walk, step, element);
     this.pointer.show(element, this.instruction(walk, step), {
@@ -1706,6 +1713,8 @@ export class PilotWidget {
   private targetMissing(walk: GuideWalk, step: GuideStep): Promise<void> | void {
     // Nothing to point at for a look-and-see step: the card still says what to notice.
     if (actionOf(step) === "observe") return;
+    // Looking back at a done step whose target has changed or closed: the card is enough.
+    if (walk.reviewing === walk.index) return;
     const used = walk.backtracks.get(walk.index) ?? 0;
     const back = used < MAX_BACKTRACKS ? this.closedReveal(walk) : null;
     if (back !== null) {
@@ -1731,26 +1740,75 @@ export class PilotWidget {
       const step = walk.plan.steps[i]!;
       if (actionOf(step) !== "click") continue;
       const element = this.surface.findGuideTarget(step);
+      const opens = !!element && (element.hasAttribute("aria-expanded") || element.hasAttribute("aria-selected"));
+      // Earlier clicks that open nothing (a value field, a button), or whose target changed since,
+      // are skipped: keep looking for the category or menu that opened the panel.
+      if ((opensOnly || i < walk.index - 1) && !opens) continue;
       if (!element) return null;
-      const opens = element.hasAttribute("aria-expanded") || element.hasAttribute("aria-selected");
-      if ((opensOnly || i < walk.index - 1) && !opens) return null;
       return isOpen(element) ? null : i;
     }
     return null;
   }
+  /** Back: show the step before this one again (in this part of the task), without undoing anything. */
+  private guideBack() {
+    const walk = this.walk;
+    if (!walk || walk.index === 0) return;
+    this.stopDrag();
+    walk.index -= 1;
+    walk.reviewing = walk.index;
+    walk.resume = null;
+    walk.note = null;
+    walk.pointed = -1;
+    void this.walkStep();
+  }
+  /**
+   * "I've done this": look at the page first. When it shows the step done (the item landed, the
+   * value is set, the panel is open), move on. When the page can't tell, Ami reads the screen and
+   * plans from there: the next step if it's done, this one again if not.
+   */
+  private confirmDone() {
+    const walk = this.walk;
+    const step = walk?.plan.steps[walk.index];
+    if (!walk || !step) return;
+    const action = actionOf(step);
+    const element = this.surface.findGuideTarget(step);
+    const seen =
+      action === "drag"
+        ? !!this.drag?.landed()
+        : step.value && action !== "observe"
+          ? !!element && this.surface.hasValue(element, step.value)
+          : action === "click"
+            ? !!element && isOpen(element)
+            : action === "observe";
+    if (seen) return this.advanceGuide();
+    return this.replanGuide("check");
+  }
+  /** Next: forward through steps already shown, up to the newest one; never ahead of it. */
+  private guideNext() {
+    const walk = this.walk;
+    if (!walk || walk.index >= walk.furthest) return;
+    this.stopDrag();
+    walk.index += 1;
+    walk.reviewing = walk.index < walk.furthest ? walk.index : null;
+    walk.note = null;
+    walk.pointed = -1;
+    void this.walkStep();
+  }
   /** The visitor did the current step: report it in the background and point at the next one. */
-  private advanceGuide() {
+  private advanceGuide(chosen = false) {
     const walk = this.walk;
     if (!walk || !this.session) return;
     this.stopDrag();
     const done = walk.index;
     walk.index = walk.resume !== null && done < walk.resume ? walk.resume : done + 1;
     walk.resume = null;
+    walk.reviewing = null;
+    walk.furthest = Math.max(walk.furthest, walk.index);
     walk.pointed = -1;
     if (walk.note && walk.note.index < walk.index) walk.note = null;
     this.saveGuideIndex(walk.executionId, walk.plan.version, walk.index);
     walk.reported = this.api
-      .guideStepDone(this.session.session_id, walk.executionId, done, walk.plan.version)
+      .guideStepDone(this.session.session_id, walk.executionId, done, walk.plan.version, chosen)
       .catch(() => undefined);
     void this.walkStep();
   }
@@ -1798,7 +1856,11 @@ export class PilotWidget {
     this.stalled = null;
     clearTimeout(this.timer);
     this.renderPlanning(
-      request.reason === "continue" ? "Planning the next step…" : "Finding the next step…",
+      request.reason === "continue"
+        ? "Planning the next step…"
+        : request.reason === "check"
+          ? "Checking your screen…"
+          : "Finding the next step…",
     );
     this.send.disabled = true;
     try {
@@ -1875,24 +1937,35 @@ export class PilotWidget {
       card.append(values);
     }
     const footer = el("div", "guide-footer");
-    if (action === "observe")
-      footer.append(
-        el("p", "hint", "Take a look, then carry on"),
-        this.button("Next", "secondary", () => this.advanceGuide()),
-      );
-    else
-      footer.append(
-        el(
-          "p",
-          "hint",
-          action === "drag"
-            ? "I’ll move on when it snaps into place"
-            : action === "edit"
-              ? "I’ll move on when you pause"
-              : "I’ll move on when you’ve done it",
-        ),
-        this.button("I’ve done this", "text-button", () => this.advanceGuide()),
-      );
+    footer.append(
+      el(
+        "p",
+        "hint",
+        walk.index < walk.furthest
+          ? "Looking back at a step you’ve done"
+          : action === "observe"
+            ? "Take a look, then carry on"
+            : action === "drag"
+              ? "I’ll move on when it snaps into place"
+              : action === "edit"
+                ? "I’ll move on when you pause"
+                : "I’ll move on when you’ve done it",
+      ),
+    );
+    // Back and Next browse the steps already shown; the newest step moves on when it's done (or with
+    // "I've done this"), never by jumping ahead to a step planned but not reached.
+    const nav = el("div", "guide-nav");
+    if (walk.index > 0) {
+      const back = this.button("Back", "secondary", () => this.guideBack());
+      back.setAttribute("aria-label", "Previous step");
+      nav.append(back);
+    }
+    if (walk.index < walk.furthest) {
+      const next = this.button("Next", "primary", () => this.guideNext());
+      next.setAttribute("aria-label", "Next step");
+      nav.append(next);
+    } else nav.append(this.button("I’ve done this", "text-button", () => this.confirmDone()));
+    footer.append(nav);
     card.append(footer);
     this.controls.replaceChildren(card);
     this.status.textContent = label;

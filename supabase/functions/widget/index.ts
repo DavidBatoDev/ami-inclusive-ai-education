@@ -68,7 +68,9 @@ Skip a reveal click when the observation shows it is already open (the category 
 expanded, or its items are listed). Before planning, read the current state from the observation
 (target names carry their values after a comma, e.g. "pause (ms) block, 500"; targets carry state
 such as expanded or selected) and from guide_progress.steps_done; never ask the visitor to redo
-something the observation already shows as done.
+something the observation already shows as done. The reverse holds too: a step marked "not
+confirmed", or one the observation contradicts (the visitor may have undone or deleted it), is not
+done; plan it again and never tell the visitor it is already there.
 One action per step: never fold a second action into a step's "say" ("drag X, then choose Y"),
 because the step counts as done after its own action. Changing a value on a block (an icon, a
 number, a dropdown) is its own steps after the drag: a click on that block's value field (named
@@ -97,7 +99,9 @@ what the visitor made and a small next challenge in "recap" ("message" introduce
 first step). If a value the visitor asked for is not available (e.g. a customer that
 does not exist), say so in "message" and plan how to add it, or use finish. guide_progress says
 what is done: reason "not_found" means a target was not found on the current page, so plan the
-remaining path from this page; reason "continue" means the visitor finished the previous chunk, so
+remaining path from this page; reason "check" means the visitor says they did visitor_says_done:
+read the observation, and if it shows that done plan from the step after it, otherwise plan it
+again (say plainly what is still missing); reason "continue" means the visitor finished the previous chunk, so
 plan the next one from the fresh observation, or finish with a recap when nothing is left. Never
 repeat steps already done. Use finish for a plain answer with nothing to point at. For point_at
 (outside guide mode), always pass "say".`;
@@ -597,6 +601,10 @@ interface GuidePlan {
   recap?: string;
   /** Server-only: target labels earlier plans of this task named that the page didn't have. */
   missing?: string[];
+  /** Server-only: the step the visitor said is done, being checked against the page by this replan. */
+  checking?: number;
+  /** Server-only: steps the visitor marked done by hand ("I've done this"), not seen done. */
+  skipped?: number[];
   /** Server-only: continue replans used so far, and the steps earlier chunks covered. */
   continuations?: number;
   history?: string[];
@@ -608,11 +616,15 @@ const actionOf = (s: GuideStep): GuideAction => s.action ?? (s.value ? "type" : 
  * One line per step for the planner: what the visitor was asked to do, with its value, e.g.
  * `edit "show leds block": Select squares in the grid to draw your heart (done)`.
  */
-function stepSummary(s: GuideStep, done = true) {
+function stepSummary(s: GuideStep, done = true, unconfirmed = false) {
   const say = s.say.length > 100 ? `${s.say.slice(0, 99)}…` : s.say;
   const value = s.value ? ` (value "${s.value.slice(0, 80)}")` : "";
-  return `${actionOf(s)} "${s.target.label}"${s.drop ? ` into "${s.drop.label}"` : ""}: ${say}${value}${done ? " (done)" : ""}`;
+  const state = !done ? "" : unconfirmed ? " (visitor marked it done; not confirmed, check the observation)" : " (done)";
+  return `${actionOf(s)} "${s.target.label}"${s.drop ? ` into "${s.drop.label}"` : ""}: ${say}${value}${state}`;
 }
+/** The plan's steps before index, as done (or only marked done by hand) for the planner. */
+const doneSteps = (plan: GuidePlan, at: number) =>
+  plan.steps.slice(0, at).map((step, i) => stepSummary(step, true, !!plan.skipped?.includes(i)));
 
 function guideTargetOf(t: any, roles: string[]): GuideTarget | null {
   const label = clip(t?.label, 200);
@@ -655,7 +667,7 @@ function earlierTasks(rows: Record<string, any>[]) {
   return [...rows].reverse().map((row) => {
     const plan = row.guide_plan as GuidePlan | null;
     const at = plan ? Math.min(row.guide_index ?? 0, plan.steps.length) : 0;
-    const done = plan ? [...(plan.history ?? []), ...plan.steps.slice(0, at).map((step) => stepSummary(step))].slice(-8) : [];
+    const done = plan ? [...(plan.history ?? []), ...doneSteps(plan, at)].slice(-8) : [];
     return {
       asked: clip(row.message, 300),
       answer: clip(plan?.recap ?? row.summary, 300) || undefined,
@@ -673,8 +685,14 @@ function guideProgressOf(plan: GuidePlan, guideIndex: number, chunked: boolean) 
     not_found: plan.steps[at]?.target ?? null,
     planned_remaining: plan.steps.slice(at).map((s) => s.target.label),
   };
-  const stepsDone = [...(plan.history ?? []), ...plan.steps.slice(0, at).map((step) => stepSummary(step))];
+  const stepsDone = [...(plan.history ?? []), ...doneSteps(plan, at)];
   if (plan.continues && at >= plan.steps.length) return { reason: "continue", steps_done: stepsDone, previous_message: plan.message };
+  if (plan.checking === at && plan.steps[at]) return {
+    reason: "check",
+    steps_done: stepsDone,
+    visitor_says_done: stepSummary(plan.steps[at], false),
+    planned_remaining: plan.steps.slice(at + 1).map((step) => stepSummary(step, false)),
+  };
   return {
     reason: "not_found",
     steps_done: stepsDone,
@@ -688,7 +706,7 @@ function guideProgressOf(plan: GuidePlan, guideIndex: number, chunked: boolean) 
 function chunkState(previous: GuidePlan | null, guideIndex: number, continues: boolean) {
   const at = previous ? Math.min(guideIndex, previous.steps.length) : 0;
   const continued = !!previous?.continues && at >= previous.steps.length;
-  const history = previous ? [...(previous.history ?? []), ...previous.steps.slice(0, at).map((step) => stepSummary(step))].slice(-MAX_GUIDE_HISTORY) : [];
+  const history = previous ? [...(previous.history ?? []), ...doneSteps(previous, at)].slice(-MAX_GUIDE_HISTORY) : [];
   return { continues, continuations: (previous?.continuations ?? 0) + (continued ? 1 : 0), history,
     ...(previous?.missing?.length ? { missing: previous.missing } : {}) };
 }
@@ -747,10 +765,15 @@ async function guide(exe: Record<string, any>, session: Record<string, any>, b: 
     // Only for this plan version, so a late report never moves the next plan's progress.
     await db.from("executions").update({ guide_index: index + 1 }).eq("id", exe.id).eq("status", "guiding")
       .eq("guide_plan->>version", String(plan.version)).lt("guide_index", index + 1);
+    // Marked done by hand: the planner is told it wasn't seen done (the page decides).
+    if (b.skipped === true && !plan.skipped?.includes(index))
+      await db.from("executions").update({ guide_plan: { ...plan, skipped: [...(plan.skipped ?? []), index].slice(-MAX_GUIDE_HISTORY) } })
+        .eq("id", exe.id).eq("guide_plan->>version", String(plan.version));
     return { ok: true };
   }
   if (b.event === "replan") {
     const obs = checkObservation(b.observation, session.origin);
+    if (b.reason === "check") return checkGuide(exe, plan, index, obs, guideVersionOf(b));
     return continuing ? continueGuide(exe, plan, obs, guideVersionOf(b)) : replanGuide(exe, plan, index, obs, guideVersionOf(b));
   }
   throw new HttpError(400, "Unknown guide event");
@@ -787,6 +810,14 @@ async function replanGuide(exe: Record<string, any>, plan: GuidePlan, index: num
   return view(exe.id);
 }
 
+/** The visitor says they did a step the page couldn't confirm: plan from what the page shows now. */
+async function checkGuide(exe: Record<string, any>, plan: GuidePlan, index: number, obs: Observation, guideVersion: number) {
+  if (!(await toPlanning(exe, plan, { observation: obs, guide_index: index, guide_plan: { ...plan, checking: index } }))) return view(exe.id);
+  await event(exe.id, exe.org_id, "status:planning", "Checking the page after your step.");
+  await advance(exe.id, guideVersion);
+  return view(exe.id);
+}
+
 /** The visitor finished a chunk of a task that goes on: plan the next chunk from the fresh page. */
 async function continueGuide(exe: Record<string, any>, plan: GuidePlan, obs: Observation, guideVersion: number) {
   if (!plan.continues) {
@@ -805,7 +836,7 @@ async function continueGuide(exe: Record<string, any>, plan: GuidePlan, obs: Obs
 
 /** The plan as the widget sees it: server bookkeeping stays here. */
 function publicGuide(plan: GuidePlan, index: number | null) {
-  const { continuations: _continuations, history: _history, missing: _missing, ...shown } = plan;
+  const { continuations: _continuations, history: _history, missing: _missing, skipped: _skipped, checking: _checking, ...shown } = plan;
   return { ...shown, index: index ?? 0 };
 }
 
