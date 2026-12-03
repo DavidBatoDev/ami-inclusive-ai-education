@@ -103,7 +103,11 @@ what the visitor made and a small next challenge in "recap" ("message" introduce
 first step). If a value the visitor asked for is not available (e.g. a customer that
 does not exist), say so in "message" and plan how to add it, or use finish. guide_progress says
 what is done: reason "not_found" means a target was not found on the current page, so plan the
-remaining path from this page; reason "check" means the visitor says they did visitor_says_done:
+remaining path from this page; reason "final_check" means the visitor did every planned step:
+compare the observation with the task, block by block (where each sits, which event or button it
+belongs to, its values); if it all matches, call finish with a one-line recap of what is really on
+screen and a small next challenge; otherwise say plainly what is off and plan only the missing or
+wrong steps (continues=false); reason "check" means the visitor says they did visitor_says_done:
 read the observation, and if it shows that done plan from the step after it, otherwise plan it
 again (say plainly what is still missing); reason "continue" means the visitor finished the previous chunk, so
 plan the next one from the fresh observation, or finish with a recap when nothing is left. Never
@@ -612,6 +616,8 @@ interface GuidePlan {
   recap?: string;
   /** Server-only: target labels earlier plans of this task named that the page didn't have. */
   missing?: string[];
+  /** Server-only: the finished task was checked against the page once; the next end finishes. */
+  final_checked?: boolean;
   /** Server-only: the step the visitor said is done, being checked against the page by this replan. */
   checking?: number;
   /** Server-only: steps the visitor marked done by hand ("I've done this"), not seen done. */
@@ -698,6 +704,7 @@ function guideProgressOf(plan: GuidePlan, guideIndex: number, chunked: boolean) 
   };
   const stepsDone = [...(plan.history ?? []), ...doneSteps(plan, at)];
   if (plan.continues && at >= plan.steps.length) return { reason: "continue", steps_done: stepsDone, previous_message: plan.message };
+  if (at >= plan.steps.length) return { reason: "final_check", steps_done: stepsDone, planned_recap: plan.recap ?? plan.message };
   if (plan.checking === at && plan.steps[at]) return {
     reason: "check",
     steps_done: stepsDone,
@@ -718,7 +725,9 @@ function chunkState(previous: GuidePlan | null, guideIndex: number, continues: b
   const at = previous ? Math.min(guideIndex, previous.steps.length) : 0;
   const continued = !!previous?.continues && at >= previous.steps.length;
   const history = previous ? [...(previous.history ?? []), ...doneSteps(previous, at)].slice(-MAX_GUIDE_HISTORY) : [];
+  const checked = !!previous && (previous.final_checked || (!previous.continues && at >= previous.steps.length));
   return { continues, continuations: (previous?.continuations ?? 0) + (continued ? 1 : 0), history,
+    ...(checked ? { final_checked: true } : {}),
     ...(previous?.missing?.length ? { missing: previous.missing } : {}) };
 }
 
@@ -831,8 +840,16 @@ async function checkGuide(exe: Record<string, any>, plan: GuidePlan, index: numb
 
 /** The visitor finished a chunk of a task that goes on: plan the next chunk from the fresh page. */
 async function continueGuide(exe: Record<string, any>, plan: GuidePlan, obs: Observation, guideVersion: number) {
-  if (!plan.continues) {
+  // The last chunk is done: look at the page once before saying so (the recap was written before
+  // the visitor did the steps). The plan from that check finishes for real.
+  if (!plan.continues && (plan.final_checked || (plan.continuations ?? 0) >= MAX_GUIDE_CONTINUATIONS)) {
     await finishGuided(exe, plan);
+    return view(exe.id);
+  }
+  if (!plan.continues) {
+    if (!(await toPlanning(exe, plan, { observation: obs, guide_index: plan.steps.length }))) return view(exe.id);
+    await event(exe.id, exe.org_id, "status:planning", "Checking your work before finishing.");
+    await advance(exe.id, guideVersion);
     return view(exe.id);
   }
   if ((plan.continuations ?? 0) >= MAX_GUIDE_CONTINUATIONS) {
@@ -847,7 +864,7 @@ async function continueGuide(exe: Record<string, any>, plan: GuidePlan, obs: Obs
 
 /** The plan as the widget sees it: server bookkeeping stays here. */
 function publicGuide(plan: GuidePlan, index: number | null) {
-  const { continuations: _continuations, history: _history, missing: _missing, skipped: _skipped, checking: _checking, ...shown } = plan;
+  const { continuations: _continuations, history: _history, missing: _missing, skipped: _skipped, checking: _checking, final_checked: _final, ...shown } = plan;
   return { ...shown, index: index ?? 0 };
 }
 

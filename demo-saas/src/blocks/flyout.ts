@@ -218,6 +218,13 @@ export class CodebitFlyout extends Blockly.VerticalFlyout {
     if (wasVisible && !this.showing) this.emit(false);
   }
 
+  /** Blockly also hides the flyout directly (a drag out of it): the toolbox must hear that too. */
+  override setVisible(visible: boolean): void {
+    const wasVisible = this.isVisible();
+    super.setVisible(visible);
+    if (wasVisible && !visible && !this.showing) this.emit(false);
+  }
+
   override position(): void {
     if (!this.isVisible() || !this.targetWorkspace.isVisible()) return;
     const viewMetrics = this.targetWorkspace.getMetricsManager().getViewMetrics();

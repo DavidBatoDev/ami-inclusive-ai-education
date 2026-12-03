@@ -94,6 +94,17 @@ const hasBox = (element: Element): boolean => {
   const rect = element.getBoundingClientRect();
   return rect.width > 0 && rect.height > 0;
 };
+/** An ancestor (a few levels up) carries a name that is the given place ("on button B pressed"). */
+const insideNamed = (element: Element, place: string): boolean => {
+  const words = labelWords(place.replace(/\b(new|the|inside|in|under|below|block)\b/gi, " "));
+  if (!words.length) return false;
+  let parent = element.parentElement;
+  for (let depth = 0; parent && depth < 12; depth++, parent = parent.parentElement) {
+    const name = parent.getAttribute("aria-label");
+    if (name && sameLabel(name, words.join(" "))) return true;
+  }
+  return false;
+};
 /**
  * What to point at for a target: itself when it has a box; for a visually hidden field (a custom
  * checkbox drawn by its label), its visible label; otherwise nothing.
@@ -132,6 +143,8 @@ export interface FindOptions {
   exclude?: (element: Element) => boolean;
   /** Ranked lower, e.g. the dragged item's twin in the same palette. */
   demote?: (element: Element) => boolean;
+  /** Wins a tie, e.g. a control inside the block the visitor just placed ("the new block's"). */
+  prefer?: (element: Element) => boolean;
 }
 
 type Target = { type: "ref"; ref: string } | { type: "coordinate"; x: number; y: number };
@@ -301,7 +314,8 @@ export class PageSurface implements Surface {
         this.labelScore(element, step.target.label) >= MIN_LABEL_SCORE
       ) {
         const shown = pointable(element);
-        if (shown) return shown;
+        // With a preferred twin around (the block just placed), rank all copies instead.
+        if (shown && (!options.prefer || options.prefer(element))) return shown;
       }
     }
     // What a visitor looks at or drags need not be a control: a display, a card, a list row.
@@ -326,6 +340,9 @@ export class PageSurface implements Surface {
     if (!labelWords(target.label).length) return null;
     const scope = this.page.querySelector("dialog:modal") ?? this.page.body;
     const near = normalize(target.near ?? "");
+    // "the new block's dropdown", "another one": among identical twins the latest added (last in
+    // page order, as editors append new items) wins.
+    const latest = /\b(new|newer|newest|another|second|last|latest|added)\b/i.test(`${target.near ?? ""} ${target.label}`);
     let best: { element: Element; score: number } | null = null;
     for (const element of scope.querySelectorAll("*")) {
       if (!isInteractive(element) && !(options.anyNamed && hasOwnName(element))) continue;
@@ -343,9 +360,13 @@ export class PageSurface implements Surface {
       if (options.anyNamed && isInteractive(element)) score += 1;
       if (near && normalize(element.closest("form, dialog, section, fieldset, nav, aside, [role=dialog]")?.textContent ?? "").includes(near))
         score += 1;
+      // Inside an item named like "near" ("the show icon in on button B pressed"): that place
+      // outweighs a stale value in the label.
+      if (near && insideNamed(element, target.near ?? "")) score += 2;
       if (element.hasAttribute("disabled") || element.getAttribute("aria-disabled") === "true") score -= 1;
       if (options.demote?.(element)) score -= 3;
-      if (!best || score > best.score) best = { element: shown, score };
+      if (options.prefer?.(element)) score += 0.5;
+      if (!best || score > best.score || (latest && score === best.score)) best = { element: shown, score };
     }
     return best?.element ?? null;
   }

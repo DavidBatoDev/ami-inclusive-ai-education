@@ -223,8 +223,9 @@ export function Toolbox({ mode, editor, onOpenExtensions, onInsertCode }: Toolbo
       <div ref={listRef} className="cb-toolbox__list" onKeyDown={onListKeyDown}>
         {rows.map((c) => {
           const isSelected = selected === c.id;
-          const more = getMoreCategory(c.id);
-          const expandedAttr = c.kind === "advanced" ? advancedOpen : more ? expanded.has(c.id) : undefined;
+          // Only Advanced discloses rows; a category with a "more" row is still expanded only while
+          // its own flyout is open (assistive tech and guides read it as "this panel is open").
+          const expandedAttr = c.kind === "advanced" ? advancedOpen : undefined;
           const icon = c.kind === "advanced" && advancedOpen ? ADVANCED_EXPANDED_ICON : c.icon;
           return (
             <button

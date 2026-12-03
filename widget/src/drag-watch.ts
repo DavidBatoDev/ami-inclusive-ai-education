@@ -11,8 +11,8 @@ export interface DragWatchHooks {
   matching(root: ParentNode): Element[];
   /** The destination as it is now (found again by label), for the item being dragged. */
   findDrop(source: Element): Element | null;
-  /** The item landed inside the destination. */
-  onDone(): void;
+  /** The item landed inside the destination (the placed copy, when it can be told apart). */
+  onDone(placed: Element | null): void;
   /** The item landed outside the destination: the loose copy, or the moved item itself. */
   onLoose(element: Element): void;
   /** A press and release that placed nothing (cancelled, dropped back on its palette). */
@@ -177,8 +177,12 @@ export class DragWatch {
   };
 
   private finish() {
+    const drop = this.destination();
+    const placed =
+      (drop && this.hooks.matching(drop).find((element) => !this.before.has(element))) ??
+      (drop?.contains(this.source) ? this.source : null);
     this.stop();
-    this.hooks.onDone();
+    this.hooks.onDone(placed);
   }
 
   private missed() {

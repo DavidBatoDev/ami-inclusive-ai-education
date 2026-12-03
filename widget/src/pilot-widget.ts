@@ -166,6 +166,8 @@ export class PilotWidget {
   private pending: PendingTask | undefined;
   private open = false;
   private busy = false;
+  /** The item the visitor last dragged into place: its controls win ties with identical twins. */
+  private placed: { task: string; element: Element } | null = null;
   private working = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private signature = "";
@@ -1594,7 +1596,8 @@ export class PilotWidget {
     const attempt = ++walk.attempt;
     const live = () => this.walk === walk && walk.attempt === attempt;
     if (walk.index >= walk.plan.steps.length)
-      return walk.plan.continues ? this.requestNextChunk(walk) : this.finishGuide();
+      // The server checks the page once more before finishing (a plain finish for old servers).
+      return this.requestNextChunk(walk);
     const step = walk.plan.steps[walk.index]!;
     const action = actionOf(step);
     walk.pointed = -1;
@@ -1646,11 +1649,16 @@ export class PilotWidget {
   }
   /** A step's element; for a drag, the item to drag, never a copy already in its destination. */
   private locate(step: GuideStep): Element | null {
-    const element = this.surface.findGuideTarget(step);
+    // Twins (two "A" dropdowns): the one in the block the visitor just placed is "the new one".
+    const mine = this.placed && this.placed.task === this.walk?.executionId ? this.placed.element : null;
+    const placed = mine?.isConnected ? mine : null;
+    const prefer = placed ? (candidate: Element) => placed.contains(candidate) : undefined;
+    const element = this.surface.findGuideTarget(step, { prefer });
     if (!element || actionOf(step) !== "drag" || !step.drop) return element;
     const drop = this.surface.findDropTarget(step.drop, element);
     if (!drop || !(drop.contains(element) || element.contains(drop))) return element;
     return this.surface.findGuideTarget(step, {
+      prefer,
       exclude: (candidate) => drop.contains(candidate) || candidate.contains(drop),
     });
   }
@@ -1673,8 +1681,10 @@ export class PilotWidget {
     const drag = new DragWatch(source, findDrop(source), {
       matching: (root) => this.surface.namedLike(step.target.label, root),
       findDrop,
-      onDone: () => {
-        if (live()) this.advanceGuide();
+      onDone: (placed) => {
+        if (!live()) return;
+        this.placed = placed ? { task: walk.executionId, element: placed } : null;
+        this.advanceGuide();
       },
       onLoose: (loose) => {
         if (!live()) return;
@@ -1829,7 +1839,7 @@ export class PilotWidget {
   }
   /** The chunk is done and the task goes on: plan the next steps from the page as it is now. */
   private async requestNextChunk(walk: GuideWalk) {
-    this.renderPlanning("Planning the next step…");
+    this.renderPlanning(walk.plan.continues ? "Planning the next step…" : "Checking your work…");
     // The last step_done must land first, or it could move the next plan's progress on.
     await Promise.race([walk.reported, sleep(2000)]);
     if (this.walk !== walk) return;
