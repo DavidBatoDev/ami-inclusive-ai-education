@@ -23,9 +23,9 @@ import { Splash } from "./ui";
 export type Section = "overview" | "agents" | "providers" | "knowledge" | "deployments" | "executions" | "usage" | "settings";
 export const SECTIONS: { id: Section; label: string; icon: IconComponent; group?: string }[] = [
   { id: "overview", label: "Overview", icon: Icon.overview },
+  { id: "providers", label: "Model providers", icon: Icon.key, group: "Build" },
   { id: "agents", label: "Agents", icon: Icon.agent, group: "Build" },
   { id: "knowledge", label: "Knowledge", icon: Icon.knowledgeBase, group: "Build" },
-  { id: "providers", label: "Model providers", icon: Icon.key, group: "Build" },
   { id: "deployments", label: "Website deployments", icon: Icon.globe, group: "Launch" },
   { id: "executions", label: "Executions", icon: Icon.activity, group: "Monitor" },
   { id: "usage", label: "Usage", icon: Icon.chart, group: "Monitor" },
