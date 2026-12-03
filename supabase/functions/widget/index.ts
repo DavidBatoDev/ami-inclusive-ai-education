@@ -69,6 +69,12 @@ expanded, or its items are listed). Before planning, read the current state from
 (target names carry their values after a comma, e.g. "pause (ms) block, 500"; targets carry state
 such as expanded or selected) and from guide_progress.steps_done; never ask the visitor to redo
 something the observation already shows as done.
+One action per step: never fold a second action into a step's "say" ("drag X, then choose Y"),
+because the step counts as done after its own action. Changing a value on a block (an icon, a
+number, a dropdown) is its own steps after the drag: a click on that block's value field (named
+as the observation lists it, e.g. "show icon block, Heart"), then choose with the option and value.
+Before continues=false and the recap, check the observation: every value the task needs must show
+on its block (e.g. "show icon block, Happy"); if not, plan the missing steps instead of finishing.
 Name targets exactly as the observation lists them. For an item in a palette or panel (a block in
 a toolbox flyout), use its name without the value after the comma ("pause (ms) block", "show leds
 block"): copies there show their own values, not the ones you want; never invent a value or
